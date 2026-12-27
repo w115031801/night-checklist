@@ -7,14 +7,22 @@
   <style>
     body {
       font-family: "Microsoft JhengHei", system-ui, sans-serif;
-      max-width: 860px;
+      max-width: 900px;
       margin: 32px auto;
       padding: 0 16px;
       background-color: #f9fafb;
       color: #333;
     }
     h2 { text-align: center; margin: 0 0 6px; font-size: 1.5rem; }
-    .status { text-align: center; font-size: 0.85rem; color: #666; margin-bottom: 16px; }
+    .status-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: #666;
+      margin-bottom: 16px;
+    }
     .panel {
       background: #fff;
       border: 1px solid #e5e7eb;
@@ -47,9 +55,11 @@
     .btn-soft { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
     .btn-soft:hover { background: #dbeafe; }
     .btn-muted { background: #f1f5f9; color: #334155; }
+    .btn-muted:hover { background: #e2e8f0; }
     .template-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e5e7eb; }
     .draft-item { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
     .draft-item input { flex: 1; }
+    .hint { font-size: 0.85rem; color: #666; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -70,52 +80,53 @@
     tr.child-row td.name-cell::before { content: "└ "; color: #9ca3af; }
     .done-text { text-decoration: line-through; color: #9ca3af !important; }
     .user-input { width: 110px; box-sizing: border-box; padding: 5px 7px; font-size: 0.88rem; }
-    .edit-name-btn, .del-btn { background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 0.95rem; }
+    .action-cell { white-space: nowrap; }
+    .edit-name-btn, .del-btn { background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 0.95rem; padding: 2px 4px; }
     .edit-name-btn:hover { color: #2563eb; }
     .del-btn:hover { color: #ef4444; }
-    .date-badge {
-      display: inline-block;
-      background: #e2e8f0;
-      color: #334155;
-      font-size: 0.78rem;
-      padding: 2px 6px;
-      border-radius: 4px;
-      margin-right: 6px;
-    }
     .empty { text-align: center; color: #888; padding: 24px; }
   </style>
 </head>
 <body>
 
   <h2>查驗勾選清單</h2>
-  <div class="status" id="statusText"></div>
+  <div class="status-bar">
+    <span id="statusText"></span>
+    <button class="btn-muted" style="padding:3px 9px;font-size:0.8rem" onclick="fetchItems(true)">立即同步</button>
+  </div>
 
-  <!-- 日期與手動新增母項 -->
+  <!-- 日期（僅顯示所選日期）與手動新增母項 -->
   <div class="panel">
     <div class="row-flex">
       <label>日期：</label>
       <input type="date" id="datePicker">
-      <button class="btn-muted" id="toggleAllDatesBtn" onclick="toggleShowAllDates()">顯示全部日期</button>
       <input type="text" id="itemInput" class="grow" placeholder="手動新增母項（例如：A33連續壁查驗）">
       <button class="btn-primary" onclick="addParentItem()">新增母項</button>
     </div>
   </div>
 
-  <!-- 預設範本區（可先調整混凝土取樣等項目再匯入） -->
+  <!-- 預設範本區：支援跨裝置同步 -->
   <div class="panel">
     <div class="row-flex">
       <strong>預設範本：</strong>
-      <select id="tplType" onchange="buildDraft()">
+      <select id="tplType" onchange="loadTemplateToDraft()">
         <option value="wall_check">連續壁 查驗</option>
         <option value="wall_self">連續壁 自檢</option>
         <option value="pile_check">中間樁 查驗</option>
         <option value="pile_self">中間樁 自檢</option>
       </select>
-      <input type="text" id="unitCode" value="A33" style="width:90px" placeholder="單元編號" oninput="buildDraft()">
-      <input type="text" id="concreteNote" class="grow" value="混凝土取樣 一組(280)榮工 63米" placeholder="混凝土取樣說明（可依單元改）" oninput="buildDraft()">
+      <input type="text" id="unitCode" value="A33" style="width:90px" placeholder="單元編號">
+      <input type="text" id="tplLabel" style="width:140px" placeholder="母項名稱（如連續壁查驗）">
       <button class="btn-soft" onclick="applyTemplateToDate()">套用至選定日期</button>
     </div>
-    <div class="template-box" id="draftPreview"></div>
+    <div class="template-box">
+      <div class="hint">
+        <span>可修改母項名稱與子項並同步至各裝置：</span>
+        <button class="btn-muted" style="padding:3px 9px;font-size:0.8rem" onclick="saveCurrentAsTemplateDefault()">儲存並同步此範本</button>
+        <button class="btn-muted" style="padding:3px 9px;font-size:0.8rem" onclick="resetTemplateDefault()">還原出廠預設</button>
+      </div>
+      <div id="draftPreview"></div>
+    </div>
   </div>
 
   <table>
@@ -125,76 +136,130 @@
         <th class="center" style="width:76px">已上傳相片</th>
         <th>項目名稱</th>
         <th style="width:125px">完成者</th>
-        <th class="center" style="width:125px">操作</th>
+        <th class="center" style="width:130px">操作</th>
       </tr>
     </thead>
     <tbody id="listBody"></tbody>
   </table>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbwRSMkaL65WegSW7L6zx4w6_8vgQilO5DqpZOLjqXoPV_eM2Dbj2z4Khm6rPQkeRuLR/exec'; // 填入你的 GAS /exec 網址；留空為本機模式
+    const API_URL = ''; // 填入你的 GAS /exec 網址；留空為本機模式
     const USE_CLOUD = /^https?:\/\//i.test(API_URL.trim());
+
+    const DEFAULT_TEMPLATES = {
+      wall_check: {
+        label: '連續壁查驗',
+        children: ['超音波', '穩定液', '深度', '水平垂直度', '混凝土取樣 一組(280)榮工 63米']
+      },
+      wall_self: {
+        label: '連續壁自檢',
+        children: ['超音波', '穩定液', '深度']
+      },
+      pile_check: {
+        label: '中間樁查驗',
+        children: ['施工查驗', '混凝土取樣']
+      },
+      pile_self: {
+        label: '中間樁自檢',
+        children: ['施工自檢', '混凝土取樣']
+      }
+    };
 
     const datePicker = document.getElementById('datePicker');
     const itemInput = document.getElementById('itemInput');
+    const tplTypeEl = document.getElementById('tplType');
+    const tplLabelEl = document.getElementById('tplLabel');
     const listBody = document.getElementById('listBody');
     const statusText = document.getElementById('statusText');
 
     let items = [];
+    let templates = loadLocalTemplates();
     let draftChildren = [];
-    let showAllDates = false;
     let isSyncing = false;
+    let isDirtyTemplate = false;
+
+    function loadLocalTemplates() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('customChecklistTemplates'));
+        return { ...DEFAULT_TEMPLATES, ...(saved || {}) };
+      } catch {
+        return { ...DEFAULT_TEMPLATES };
+      }
+    }
+
+    function saveLocalTemplates() {
+      localStorage.setItem('customChecklistTemplates', JSON.stringify(templates));
+    }
+
+    function loadTemplateToDraft() {
+      const key = tplTypeEl.value;
+      const tpl = templates[key] || DEFAULT_TEMPLATES[key];
+      tplLabelEl.value = tpl.label;
+      draftChildren = [...tpl.children];
+      isDirtyTemplate = false;
+      renderDraft();
+    }
+
+    async function saveCurrentAsTemplateDefault() {
+      const key = tplTypeEl.value;
+      const label = tplLabelEl.value.trim() || DEFAULT_TEMPLATES[key].label;
+      const children = draftChildren.map(s => s.trim()).filter(Boolean);
+      templates[key] = { label, children };
+      saveLocalTemplates();
+      isDirtyTemplate = false;
+      await sendAction({ action: 'saveTemplate', key, label, children });
+      statusText.textContent = `已儲存並同步「${label}」範本`;
+    }
+
+    async function resetTemplateDefault() {
+      const key = tplTypeEl.value;
+      const tpl = DEFAULT_TEMPLATES[key];
+      templates[key] = { label: tpl.label, children: [...tpl.children] };
+      saveLocalTemplates();
+      loadTemplateToDraft();
+      await sendAction({ action: 'saveTemplate', key, label: tpl.label, children: tpl.children });
+      statusText.textContent = '已還原並同步為出廠預設';
+    }
 
     function todayStr() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     }
 
-    function buildDraft() {
-      const type = document.getElementById('tplType').value;
-      const concrete = document.getElementById('concreteNote').value.trim() || '混凝土取樣';
-      if (type === 'wall_check') {
-        draftChildren = ['超音波', '穩定液', '深度', '水平垂直度', concrete];
-      } else if (type === 'wall_self') {
-        draftChildren = ['超音波', '穩定液', '深度'];
-      } else if (type === 'pile_check') {
-        draftChildren = ['施工查驗', concrete];
-      } else {
-        draftChildren = ['施工自檢', concrete];
-      }
-      renderDraft();
+    function normalizeDate(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const d = new Date(s);
+      if (isNaN(d.getTime())) return s;
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     }
 
     function renderDraft() {
       const box = document.getElementById('draftPreview');
-      box.innerHTML = '<div style="font-size:0.85rem;color:#666;margin-bottom:6px;">匯入前可微調子項（刪除不需要的或加一筆）：</div>';
+      box.innerHTML = '';
       draftChildren.forEach((name, idx) => {
         const div = document.createElement('div');
         div.className = 'draft-item';
         div.innerHTML = `
-          <input type="text" value="${escapeAttr(name)}" onchange="draftChildren[${idx}]=this.value">
-          <button class="del-btn" onclick="draftChildren.splice(${idx},1);renderDraft()">✕</button>
+          <input type="text" value="${escapeAttr(name)}" oninput="draftChildren[${idx}]=this.value;isDirtyTemplate=true;">
+          <button class="del-btn" title="移除此子項" onclick="draftChildren.splice(${idx},1);isDirtyTemplate=true;renderDraft()">✕</button>
         `;
         box.appendChild(div);
       });
       const addBtn = document.createElement('button');
       addBtn.className = 'btn-muted';
       addBtn.textContent = '+ 加一筆子項';
-      addBtn.onclick = () => { draftChildren.push(''); renderDraft(); };
+      addBtn.onclick = () => { draftChildren.push(''); isDirtyTemplate = true; renderDraft(); };
       box.appendChild(addBtn);
     }
 
     async function applyTemplateToDate() {
       const date = datePicker.value;
       const unit = document.getElementById('unitCode').value.trim();
-      const labelMap = {
-        wall_check: '連續壁查驗',
-        wall_self: '連續壁自檢',
-        pile_check: '中間樁查驗',
-        pile_self: '中間樁自檢'
-      };
-      const type = document.getElementById('tplType').value;
-      const parentName = `${unit ? unit + ' ' : ''}${labelMap[type]}`;
+      const key = tplTypeEl.value;
+      const label = tplLabelEl.value.trim() || templates[key].label;
+      const parentName = `${unit ? unit + ' ' : ''}${label}`;
       const parentId = `${Date.now()}_p`;
       const rows = [{ id: parentId, date, parentId: '', name: parentName, checked: false, photoUploaded: false, completedBy: '' }];
 
@@ -211,8 +276,6 @@
       });
 
       items.push(...rows);
-      showAllDates = false;
-      document.getElementById('toggleAllDatesBtn').textContent = '顯示全部日期';
       render();
       await sendAction({ action: 'addBatch', rows });
     }
@@ -227,13 +290,26 @@
       localStorage.setItem('datedChecklist', JSON.stringify(items));
     }
 
-    async function fetchItems() {
+    async function fetchItems(force = false) {
       if (!USE_CLOUD) { loadLocal(); return; }
-      if (isSyncing) return;
-      if (document.activeElement && (document.activeElement.classList.contains('user-input') || document.activeElement.closest('#draftPreview'))) return;
+      if (isSyncing && !force) return;
+      const active = document.activeElement;
+      const typingInPanel = active && (active.classList.contains('user-input') || active.closest('.panel'));
+      if (typingInPanel && !force) return;
+
       try {
-        const res = await fetch(API_URL.trim());
-        items = await res.json();
+        const url = `${API_URL.trim()}?_t=${Date.now()}`;
+        const res = await fetch(url, { cache: 'no-store' });
+        const data = await res.json();
+        items = (data.items || []).map(r => ({ ...r, date: normalizeDate(r.date) }));
+
+        if (data.templates) {
+          templates = { ...DEFAULT_TEMPLATES, ...data.templates };
+          saveLocalTemplates();
+          if (!isDirtyTemplate && !(active && active.closest('#draftPreview'))) {
+            loadTemplateToDraft();
+          }
+        }
         render();
         statusText.textContent = `雲端已同步（${new Date().toLocaleTimeString('zh-TW', { hour12: false })}）`;
       } catch (e) {
@@ -259,20 +335,14 @@
       }
     }
 
-    function toggleShowAllDates() {
-      showAllDates = !showAllDates;
-      document.getElementById('toggleAllDatesBtn').textContent = showAllDates ? '只看選定日期' : '顯示全部日期';
-      render();
-    }
-
     function render() {
       const selectedDate = datePicker.value;
-      const filtered = showAllDates ? items : items.filter(i => i.date === selectedDate);
+      const filtered = items.filter(i => i.date === selectedDate);
       const parents = filtered.filter(i => !i.parentId);
       listBody.innerHTML = '';
 
       if (parents.length === 0) {
-        listBody.innerHTML = '<tr><td colspan="5" class="empty">此日期尚無項目，可手動新增或套用上方預設範本</td></tr>';
+        listBody.innerHTML = '<tr><td colspan="5" class="empty">所選日期尚無項目，可手動新增或套用上方預設範本</td></tr>';
         return;
       }
 
@@ -287,13 +357,12 @@
     function createRow(item, isChild) {
       const tr = document.createElement('tr');
       tr.className = isChild ? 'child-row' : 'parent-row';
-      const badge = (!isChild && showAllDates && item.date) ? `<span class="date-badge">${escapeHtml(item.date)}</span>` : '';
       tr.innerHTML = `
         <td class="center"><input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleField('${item.id}','checked',this.checked)"></td>
         <td class="center"><input type="checkbox" ${item.photoUploaded ? 'checked' : ''} onchange="toggleField('${item.id}','photoUploaded',this.checked)"></td>
-        <td class="name-cell ${item.checked ? 'done-text' : ''}">${badge}${escapeHtml(item.name)}</td>
+        <td class="name-cell ${item.checked ? 'done-text' : ''}">${escapeHtml(item.name)}</td>
         <td><input type="text" class="user-input" placeholder="姓名" value="${escapeAttr(item.completedBy || '')}" onchange="updateUser('${item.id}',this.value)"></td>
-        <td class="center">
+        <td class="center action-cell">
           ${!isChild ? `<button class="btn-soft" style="padding:3px 7px;font-size:0.78rem" onclick="addChildItem('${item.id}','${escapeAttr(item.name)}')">+子項</button>` : ''}
           <button class="edit-name-btn" title="修改名稱" onclick="renameItem('${item.id}','${escapeAttr(item.name)}')">✎</button>
           <button class="del-btn" title="刪除" onclick="deleteItem('${item.id}',${isChild})">✕</button>
@@ -357,12 +426,16 @@
     function escapeAttr(t) { return String(t).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
     datePicker.value = todayStr();
-    datePicker.addEventListener('change', () => { showAllDates = false; document.getElementById('toggleAllDatesBtn').textContent = '顯示全部日期'; render(); });
+    datePicker.addEventListener('change', render);
     itemInput.addEventListener('keydown', e => { if (e.key === 'Enter') addParentItem(); });
+    tplLabelEl.addEventListener('input', () => { isDirtyTemplate = true; });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && USE_CLOUD) fetchItems(true);
+    });
 
-    buildDraft();
-    fetchItems();
-    if (USE_CLOUD) setInterval(fetchItems, 5000);
+    loadTemplateToDraft();
+    fetchItems(true);
+    if (USE_CLOUD) setInterval(() => fetchItems(false), 4000);
   </script>
 </body>
 </html>
