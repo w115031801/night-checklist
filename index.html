@@ -135,3 +135,411 @@
     <thead>
       <tr>
         <th class="center" style="width:56px">完成</th>
+        <th class="center" style="width:76px">已上傳相片</th>
+        <th>項目名稱</th>
+        <th style="width:125px">完成者</th>
+        <th class="center" style="width:130px">操作</th>
+      </tr>
+    </thead>
+    <tbody id="listBody"></tbody>
+  </table>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwRSMkaL65WegSW7L6zx4w6_8vgQilO5DqpZOLjqXoPV_eM2Dbj2z4Khm6rPQkeRuLR/exec';
+    const USE_CLOUD = /^https?:\/\//i.test(API_URL.trim());
+
+    const DEFAULT_WORK_TYPES = ['連續壁', '中間樁'];
+
+    const DEFAULT_TEMPLATES = {
+      '連續壁__check': ['超音波', '穩定液', '深度', '水平垂直度', '混凝土取樣'],
+      '連續壁__self': ['超音波', '穩定液', '深度'],
+      '中間樁__check': ['施工查驗', '混凝土取樣'],
+      '中間樁__self': ['施工自檢', '混凝土取樣']
+    };
+
+    const datePicker = document.getElementById('datePicker');
+    const itemInput = document.getElementById('itemInput');
+    const workTypeEl = document.getElementById('workType');
+    const inspectModeEl = document.getElementById('inspectMode');
+    const listBody = document.getElementById('listBody');
+    const statusText = document.getElementById('statusText');
+    const templateSummary = document.getElementById('templateSummary');
+
+    let items = [];
+    let workTypes = loadLocalWorkTypes();
+    let templates = loadLocalTemplates();
+    let draftChildren = [];
+    let isSyncing = false;
+    let isDirtyTemplate = false;
+
+    function getTemplateKey(workType = workTypeEl.value, mode = inspectModeEl.value) {
+      return `${workType}__${mode}`;
+    }
+
+    function loadLocalWorkTypes() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('customWorkTypes'));
+        if (Array.isArray(saved) && saved.length > 0) return saved;
+      } catch {}
+      return [...DEFAULT_WORK_TYPES];
+    }
+
+    function saveLocalWorkTypes() {
+      localStorage.setItem('customWorkTypes', JSON.stringify(workTypes));
+    }
+
+    function loadLocalTemplates() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('customChecklistTemplatesV2'));
+        return { ...DEFAULT_TEMPLATES, ...(saved || {}) };
+      } catch {
+        return { ...DEFAULT_TEMPLATES };
+      }
+    }
+
+    function saveLocalTemplates() {
+      localStorage.setItem('customChecklistTemplatesV2', JSON.stringify(templates));
+    }
+
+    function renderWorkTypeOptions(selectedValue) {
+      const current = selectedValue || workTypeEl.value || workTypes[0];
+      workTypeEl.innerHTML = '';
+      workTypes.forEach(wt => {
+        const opt = document.createElement('option');
+        opt.value = wt;
+        opt.textContent = wt;
+        workTypeEl.appendChild(opt);
+      });
+      if (workTypes.includes(current)) {
+        workTypeEl.value = current;
+      } else if (workTypes.length > 0) {
+        workTypeEl.value = workTypes[0];
+      }
+    }
+
+    function getDefaultChildrenFor(workType, mode) {
+      const key = getTemplateKey(workType, mode);
+      if (templates[key]) return [...templates[key]];
+      return mode === 'check' ? ['施工查驗', '混凝土取樣'] : ['施工自檢'];
+    }
+
+    function loadTemplateToDraft() {
+      const wt = workTypeEl.value;
+      const mode = inspectModeEl.value;
+      const modeText = mode === 'check' ? '查驗' : '自檢';
+      draftChildren = getDefaultChildrenFor(wt, mode);
+      isDirtyTemplate = false;
+      templateSummary.textContent = `「${wt}${modeText}」子項設定（可修改並同步至各裝置）：`;
+      renderDraft();
+    }
+
+    async function addWorkType() {
+      const name = prompt('請輸入要新增的施工項目名稱（例如：扶壁、止水樁、地盤改良）：');
+      if (!name || !name.trim()) return;
+      const wt = name.trim();
+      if (!workTypes.includes(wt)) {
+        workTypes.push(wt);
+        saveLocalWorkTypes();
+      }
+      const checkKey = getTemplateKey(wt, 'check');
+      const selfKey = getTemplateKey(wt, 'self');
+      if (!templates[checkKey]) templates[checkKey] = ['施工查驗', '混凝土取樣'];
+      if (!templates[selfKey]) templates[selfKey] = ['施工自檢'];
+      saveLocalTemplates();
+
+      renderWorkTypeOptions(wt);
+      loadTemplateToDraft();
+
+      await sendAction({ action: 'saveTemplate', key: checkKey, label: `${wt}查驗`, children: templates[checkKey] });
+      await sendAction({ action: 'saveTemplate', key: selfKey, label: `${wt}自檢`, children: templates[selfKey] });
+      statusText.textContent = `已新增工項「${wt}」`;
+    }
+
+    function removeWorkType() {
+      if (workTypes.length <= 1) {
+        alert('至少需要保留一個施工項目。');
+        return;
+      }
+      const wt = workTypeEl.value;
+      if (!confirm(`要從選單移除工項「${wt}」嗎？（已建立的查驗清單不會被刪除）`)) return;
+      workTypes = workTypes.filter(x => x !== wt);
+      saveLocalWorkTypes();
+      renderWorkTypeOptions();
+      loadTemplateToDraft();
+      statusText.textContent = `已移除工項「${wt}」`;
+    }
+
+    async function saveCurrentAsTemplateDefault() {
+      const wt = workTypeEl.value;
+      const mode = inspectModeEl.value;
+      const modeText = mode === 'check' ? '查驗' : '自檢';
+      const key = getTemplateKey(wt, mode);
+      const children = draftChildren.map(s => s.trim()).filter(Boolean);
+      templates[key] = children;
+      saveLocalTemplates();
+      isDirtyTemplate = false;
+      await sendAction({ action: 'saveTemplate', key, label: `${wt}${modeText}`, children });
+      statusText.textContent = `已儲存並同步「${wt}${modeText}」範本`;
+    }
+
+    async function resetTemplateDefault() {
+      const wt = workTypeEl.value;
+      const mode = inspectModeEl.value;
+      const modeText = mode === 'check' ? '查驗' : '自檢';
+      const key = getTemplateKey(wt, mode);
+      const fallback = DEFAULT_TEMPLATES[key]
+        ? [...DEFAULT_TEMPLATES[key]]
+        : (mode === 'check' ? ['施工查驗', '混凝土取樣'] : ['施工自檢']);
+      templates[key] = fallback;
+      saveLocalTemplates();
+      loadTemplateToDraft();
+      await sendAction({ action: 'saveTemplate', key, label: `${wt}${modeText}`, children: fallback });
+      statusText.textContent = `已還原「${wt}${modeText}」為出廠預設`;
+    }
+
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function normalizeDate(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const d = new Date(s);
+      if (isNaN(d.getTime())) return s;
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function renderDraft() {
+      const box = document.getElementById('draftPreview');
+      box.innerHTML = '';
+      draftChildren.forEach((name, idx) => {
+        const div = document.createElement('div');
+        div.className = 'draft-item';
+        div.innerHTML = `
+          <input type="text" value="${escapeAttr(name)}" oninput="draftChildren[${idx}]=this.value;isDirtyTemplate=true;">
+          <button class="del-btn" title="移除此子項" onclick="draftChildren.splice(${idx},1);isDirtyTemplate=true;renderDraft()">✕</button>
+        `;
+        box.appendChild(div);
+      });
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn-muted';
+      addBtn.textContent = '+ 加一筆子項';
+      addBtn.onclick = () => { draftChildren.push(''); isDirtyTemplate = true; renderDraft(); };
+      box.appendChild(addBtn);
+    }
+
+    async function applyTemplateToDate() {
+      const date = datePicker.value;
+      const unit = document.getElementById('unitCode').value.trim();
+      const wt = workTypeEl.value;
+      const modeText = inspectModeEl.value === 'check' ? '查驗' : '自檢';
+      const parentName = `${unit}${wt}${modeText}`;
+      const parentId = `${Date.now()}_p`;
+      const rows = [{ id: parentId, date, parentId: '', name: parentName, checked: false, photoUploaded: false, completedBy: '' }];
+
+      draftChildren.map(s => s.trim()).filter(Boolean).forEach((name, i) => {
+        rows.push({
+          id: `${Date.now()}_c_${i}`,
+          date,
+          parentId,
+          name,
+          checked: false,
+          photoUploaded: false,
+          completedBy: ''
+        });
+      });
+
+      items.push(...rows);
+      render();
+      await sendAction({ action: 'addBatch', rows });
+    }
+
+    function loadLocal() {
+      items = JSON.parse(localStorage.getItem('datedChecklist')) || [];
+      statusText.textContent = '本機模式（資料自動保存在此瀏覽器）';
+      render();
+    }
+
+    function saveLocal() {
+      localStorage.setItem('datedChecklist', JSON.stringify(items));
+    }
+
+    function mergeCloudTemplates(cloudTemplates) {
+      if (!cloudTemplates || typeof cloudTemplates !== 'object') return;
+      const discoveredTypes = new Set(workTypes);
+      const legacyMap = {
+        wall_check: { key: '連續壁__check', wt: '連續壁' },
+        wall_self: { key: '連續壁__self', wt: '連續壁' },
+        pile_check: { key: '中間樁__check', wt: '中間樁' },
+        pile_self: { key: '中間樁__self', wt: '中間樁' }
+      };
+
+      Object.entries(cloudTemplates).forEach(([key, val]) => {
+        const children = Array.isArray(val && val.children) ? val.children : [];
+        if (legacyMap[key]) {
+          templates[legacyMap[key].key] = children;
+          discoveredTypes.add(legacyMap[key].wt);
+        } else if (key.includes('__')) {
+          templates[key] = children;
+          const wt = key.split('__')[0];
+          if (wt) discoveredTypes.add(wt);
+        }
+      });
+
+      workTypes = Array.from(discoveredTypes);
+      saveLocalWorkTypes();
+      saveLocalTemplates();
+    }
+
+    async function fetchItems(force = false) {
+      if (!USE_CLOUD) { loadLocal(); return; }
+      if (isSyncing && !force) return;
+      const active = document.activeElement;
+      const typingInPanel = active && (active.classList.contains('user-input') || active.closest('.panel'));
+      if (typingInPanel && !force) return;
+
+      try {
+        const url = `${API_URL.trim()}?_t=${Date.now()}`;
+        const res = await fetch(url, { cache: 'no-store' });
+        const data = await res.json();
+        items = (data.items || []).map(r => ({ ...r, date: normalizeDate(r.date) }));
+
+        if (data.templates) {
+          const prevSelected = workTypeEl.value;
+          mergeCloudTemplates(data.templates);
+          renderWorkTypeOptions(prevSelected);
+          if (!isDirtyTemplate && !(active && active.closest('#draftPreview'))) {
+            loadTemplateToDraft();
+          }
+        }
+        render();
+        statusText.textContent = `雲端已同步（${new Date().toLocaleTimeString('zh-TW', { hour12: false })}）`;
+      } catch (e) {
+        statusText.textContent = '同步失敗，請檢查網路或網址';
+      }
+    }
+
+    async function sendAction(payload) {
+      if (!USE_CLOUD) { saveLocal(); return; }
+      isSyncing = true;
+      statusText.textContent = '儲存中...';
+      try {
+        await fetch(API_URL.trim(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        statusText.textContent = '雲端已同步';
+      } catch (e) {
+        statusText.textContent = '儲存失敗';
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    function render() {
+      const selectedDate = datePicker.value;
+      const filtered = items.filter(i => i.date === selectedDate);
+      const parents = filtered.filter(i => !i.parentId);
+      listBody.innerHTML = '';
+
+      if (parents.length === 0) {
+        listBody.innerHTML = '<tr><td colspan="5" class="empty">所選日期尚無項目，可手動新增或套用上方預設範本</td></tr>';
+        return;
+      }
+
+      parents.forEach(parent => {
+        listBody.appendChild(createRow(parent, false));
+        filtered.filter(i => i.parentId === parent.id).forEach(child => {
+          listBody.appendChild(createRow(child, true));
+        });
+      });
+    }
+
+    function createRow(item, isChild) {
+      const tr = document.createElement('tr');
+      tr.className = isChild ? 'child-row' : 'parent-row';
+      tr.innerHTML = `
+        <td class="center"><input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleField('${item.id}','checked',this.checked)"></td>
+        <td class="center"><input type="checkbox" ${item.photoUploaded ? 'checked' : ''} onchange="toggleField('${item.id}','photoUploaded',this.checked)"></td>
+        <td class="name-cell ${item.checked ? 'done-text' : ''}">${escapeHtml(item.name)}</td>
+        <td><input type="text" class="user-input" placeholder="姓名" value="${escapeAttr(item.completedBy || '')}" onchange="updateUser('${item.id}',this.value)"></td>
+        <td class="center action-cell">
+          ${!isChild ? `<button class="btn-soft" style="padding:3px 7px;font-size:0.78rem" onclick="addChildItem('${item.id}','${escapeAttr(item.name)}')">+子項</button>` : ''}
+          <button class="edit-name-btn" title="修改名稱" onclick="renameItem('${item.id}','${escapeAttr(item.name)}')">✎</button>
+          <button class="del-btn" title="刪除" onclick="deleteItem('${item.id}',${isChild})">✕</button>
+        </td>
+      `;
+      return tr;
+    }
+
+    async function addParentItem() {
+      const name = itemInput.value.trim();
+      if (!name) return;
+      const row = { id: String(Date.now()), date: datePicker.value, parentId: '', name, checked: false, photoUploaded: false, completedBy: '' };
+      items.push(row);
+      itemInput.value = '';
+      render();
+      await sendAction({ action: 'addBatch', rows: [row] });
+    }
+
+    async function addChildItem(parentId, parentName) {
+      const parent = items.find(i => i.id === parentId);
+      const name = prompt(`在「${parentName}」新增子項：`);
+      if (!name || !name.trim()) return;
+      const row = { id: String(Date.now()), date: parent ? parent.date : datePicker.value, parentId, name: name.trim(), checked: false, photoUploaded: false, completedBy: '' };
+      items.push(row);
+      render();
+      await sendAction({ action: 'addBatch', rows: [row] });
+    }
+
+    async function toggleField(id, field, value) {
+      const target = items.find(i => i.id === id);
+      if (target) target[field] = value;
+      render();
+      await sendAction({ action: field === 'checked' ? 'toggle' : 'togglePhoto', id, [field]: value });
+    }
+
+    async function updateUser(id, value) {
+      const completedBy = value.trim();
+      const target = items.find(i => i.id === id);
+      if (target) target.completedBy = completedBy;
+      await sendAction({ action: 'updateUser', id, completedBy });
+    }
+
+    async function renameItem(id, oldName) {
+      const next = prompt('修改項目名稱：', oldName);
+      if (!next || !next.trim()) return;
+      const name = next.trim();
+      const target = items.find(i => i.id === id);
+      if (target) target.name = name;
+      render();
+      await sendAction({ action: 'rename', id, name });
+    }
+
+    async function deleteItem(id, isChild) {
+      if (!isChild && items.some(i => i.parentId === id) && !confirm('刪除此母項會一併刪除子項，確定嗎？')) return;
+      items = items.filter(i => i.id !== id && i.parentId !== id);
+      render();
+      await sendAction({ action: 'delete', id });
+    }
+
+    function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+    function escapeAttr(t) { return String(t).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+    datePicker.value = todayStr();
+    datePicker.addEventListener('change', render);
+    itemInput.addEventListener('keydown', e => { if (e.key === 'Enter') addParentItem(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && USE_CLOUD) fetchItems(true);
+    });
+
+    renderWorkTypeOptions();
+    loadTemplateToDraft();
+    fetchItems(true);
+    if (USE_CLOUD) setInterval(() => fetchItems(false), 4000);
+  </script>
+</body>
+</html>
