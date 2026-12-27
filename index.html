@@ -3,160 +3,86 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>查驗勾選清單</title>
+  <title>查驗勾選清單（依日期＋範本）</title>
   <style>
     body {
       font-family: "Microsoft JhengHei", system-ui, sans-serif;
-      max-width: 720px;
-      margin: 40px auto;
-      padding: 0 20px;
+      max-width: 860px;
+      margin: 32px auto;
+      padding: 0 16px;
       background-color: #f9fafb;
       color: #333;
     }
-    h2 {
-      text-align: center;
-      font-size: 1.5rem;
-      margin-bottom: 6px;
+    h2 { text-align: center; margin: 0 0 6px; font-size: 1.5rem; }
+    .status { text-align: center; font-size: 0.85rem; color: #666; margin-bottom: 16px; }
+    .panel {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
-    .status {
-      text-align: center;
-      font-size: 0.85rem;
-      color: #666;
-      margin-bottom: 16px;
-    }
-    .input-group {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 20px;
-    }
-    input[type="text"].main-input {
-      flex: 1;
-      padding: 10px 12px;
-      font-size: 1rem;
+    .row-flex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input[type="date"], input[type="text"], select {
+      padding: 8px 10px;
+      font-size: 0.95rem;
       border: 1px solid #d1d5db;
       border-radius: 6px;
       outline: none;
+      background: #fff;
     }
-    input[type="text"].main-input:focus {
-      border-color: #2563eb;
-    }
-    button.add-btn {
-      padding: 10px 18px;
-      font-size: 1rem;
-      background-color: #2563eb;
-      color: white;
+    input:focus, select:focus { border-color: #2563eb; }
+    .grow { flex: 1; min-width: 180px; }
+    button {
+      padding: 8px 14px;
+      font-size: 0.92rem;
       border: none;
       border-radius: 6px;
       cursor: pointer;
       white-space: nowrap;
     }
-    button.add-btn:hover {
-      background-color: #1d4ed8;
-    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-soft { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+    .btn-soft:hover { background: #dbeafe; }
+    .btn-muted { background: #f1f5f9; color: #334155; }
+    .template-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e5e7eb; }
+    .draft-item { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
+    .draft-item input { flex: 1; }
     table {
       width: 100%;
       border-collapse: collapse;
-      background: white;
+      background: #fff;
       border-radius: 8px;
       overflow: hidden;
       box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     }
-    th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid #eee;
-      text-align: left;
-      vertical-align: middle;
-    }
-    th {
-      background-color: #f1f5f9;
-      font-weight: bold;
-      font-size: 0.95rem;
-    }
-    th.check-col, td.check-col {
-      width: 54px;
-      text-align: center;
-    }
-    th.user-col, td.user-col {
-      width: 130px;
-    }
-    th.action-col, td.action-col {
-      width: 105px;
-      text-align: center;
-      white-space: nowrap;
-    }
-    input[type="checkbox"] {
-      width: 19px;
-      height: 19px;
-      cursor: pointer;
-      vertical-align: middle;
-    }
-    /* 母項樣式 */
-    tr.parent-row {
-      background-color: #ffffff;
-    }
-    tr.parent-row td.name-cell {
-      font-weight: bold;
-      font-size: 1rem;
-    }
-    /* 子項樣式 */
-    tr.child-row {
-      background-color: #fcfcfd;
-    }
-    tr.child-row td.name-cell {
-      padding-left: 34px;
-      color: #444;
-      font-size: 0.95rem;
-    }
-    tr.child-row td.name-cell::before {
-      content: "└ ";
-      color: #9ca3af;
-    }
-    .done-text {
-      text-decoration: line-through;
-      color: #9ca3af !important;
-    }
-    .user-input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 5px 8px;
-      font-size: 0.9rem;
-      border: 1px solid #e5e7eb;
+    th, td { padding: 9px 10px; border-bottom: 1px solid #eee; vertical-align: middle; font-size: 0.93rem; }
+    th { background: #f1f5f9; font-weight: bold; text-align: left; }
+    .center { text-align: center; }
+    th.center { text-align: center; }
+    input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+    tr.parent-row { background: #fff; }
+    tr.parent-row td.name-cell { font-weight: bold; }
+    tr.child-row { background: #fcfcfd; }
+    tr.child-row td.name-cell { padding-left: 30px; color: #444; }
+    tr.child-row td.name-cell::before { content: "└ "; color: #9ca3af; }
+    .done-text { text-decoration: line-through; color: #9ca3af !important; }
+    .user-input { width: 110px; box-sizing: border-box; padding: 5px 7px; font-size: 0.88rem; }
+    .edit-name-btn, .del-btn { background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 0.95rem; }
+    .edit-name-btn:hover { color: #2563eb; }
+    .del-btn:hover { color: #ef4444; }
+    .date-badge {
+      display: inline-block;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 0.78rem;
+      padding: 2px 6px;
       border-radius: 4px;
-      outline: none;
+      margin-right: 6px;
     }
-    .user-input:focus {
-      border-color: #2563eb;
-      background-color: #fff;
-    }
-    .sub-btn {
-      background-color: #eff6ff;
-      color: #2563eb;
-      border: 1px solid #bfdbfe;
-      border-radius: 4px;
-      padding: 4px 7px;
-      font-size: 0.8rem;
-      cursor: pointer;
-      margin-right: 4px;
-    }
-    .sub-btn:hover {
-      background-color: #dbeafe;
-    }
-    .del-btn {
-      background: none;
-      border: none;
-      color: #9ca3af;
-      font-size: 1.05rem;
-      cursor: pointer;
-      vertical-align: middle;
-    }
-    .del-btn:hover {
-      color: #ef4444;
-    }
-    .empty {
-      text-align: center;
-      color: #888;
-      padding: 24px;
-    }
+    .empty { text-align: center; color: #888; padding: 24px; }
   </style>
 </head>
 <body>
@@ -164,101 +90,195 @@
   <h2>查驗勾選清單</h2>
   <div class="status" id="statusText"></div>
 
-  <div class="input-group">
-    <input type="text" id="itemInput" class="main-input" placeholder="輸入母項名稱後按 Enter 或新增（例如：A33連續壁查驗）">
-    <button class="add-btn" onclick="addParentItem()">新增母項</button>
+  <!-- 日期與手動新增母項 -->
+  <div class="panel">
+    <div class="row-flex">
+      <label>日期：</label>
+      <input type="date" id="datePicker">
+      <button class="btn-muted" id="toggleAllDatesBtn" onclick="toggleShowAllDates()">顯示全部日期</button>
+      <input type="text" id="itemInput" class="grow" placeholder="手動新增母項（例如：A33連續壁查驗）">
+      <button class="btn-primary" onclick="addParentItem()">新增母項</button>
+    </div>
+  </div>
+
+  <!-- 預設範本區（可先調整混凝土取樣等項目再匯入） -->
+  <div class="panel">
+    <div class="row-flex">
+      <strong>預設範本：</strong>
+      <select id="tplType" onchange="buildDraft()">
+        <option value="wall_check">連續壁 查驗</option>
+        <option value="wall_self">連續壁 自檢</option>
+        <option value="pile_check">中間樁 查驗</option>
+        <option value="pile_self">中間樁 自檢</option>
+      </select>
+      <input type="text" id="unitCode" value="A33" style="width:90px" placeholder="單元編號" oninput="buildDraft()">
+      <input type="text" id="concreteNote" class="grow" value="混凝土取樣 一組(280)榮工 63米" placeholder="混凝土取樣說明（可依單元改）" oninput="buildDraft()">
+      <button class="btn-soft" onclick="applyTemplateToDate()">套用至選定日期</button>
+    </div>
+    <div class="template-box" id="draftPreview"></div>
   </div>
 
   <table>
     <thead>
       <tr>
-        <th class="check-col">完成</th>
+        <th class="center" style="width:56px">完成</th>
+        <th class="center" style="width:76px">已上傳相片</th>
         <th>項目名稱</th>
-        <th class="user-col">完成者</th>
-        <th class="action-col">操作</th>
+        <th style="width:125px">完成者</th>
+        <th class="center" style="width:125px">操作</th>
       </tr>
     </thead>
     <tbody id="listBody"></tbody>
   </table>
 
   <script>
-    // 若要跨裝置同步，請將下方網址換成你的 Apps Script 部署網址；留空則先用瀏覽器本機儲存
-    const API_URL = 'https://script.google.com/macros/s/AKfycbwRSMkaL65WegSW7L6zx4w6_8vgQilO5DqpZOLjqXoPV_eM2Dbj2z4Khm6rPQkeRuLR/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwRSMkaL65WegSW7L6zx4w6_8vgQilO5DqpZOLjqXoPV_eM2Dbj2z4Khm6rPQkeRuLR/exec'; // 填入你的 GAS /exec 網址；留空為本機模式
+    const USE_CLOUD = /^https?:\/\//i.test(API_URL.trim());
 
-    const USE_CLOUD = API_URL.startsWith('http');
-    const input = document.getElementById('itemInput');
+    const datePicker = document.getElementById('datePicker');
+    const itemInput = document.getElementById('itemInput');
     const listBody = document.getElementById('listBody');
     const statusText = document.getElementById('statusText');
 
     let items = [];
+    let draftChildren = [];
+    let showAllDates = false;
     let isSyncing = false;
 
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function buildDraft() {
+      const type = document.getElementById('tplType').value;
+      const concrete = document.getElementById('concreteNote').value.trim() || '混凝土取樣';
+      if (type === 'wall_check') {
+        draftChildren = ['超音波', '穩定液', '深度', '水平垂直度', concrete];
+      } else if (type === 'wall_self') {
+        draftChildren = ['超音波', '穩定液', '深度'];
+      } else if (type === 'pile_check') {
+        draftChildren = ['施工查驗', concrete];
+      } else {
+        draftChildren = ['施工自檢', concrete];
+      }
+      renderDraft();
+    }
+
+    function renderDraft() {
+      const box = document.getElementById('draftPreview');
+      box.innerHTML = '<div style="font-size:0.85rem;color:#666;margin-bottom:6px;">匯入前可微調子項（刪除不需要的或加一筆）：</div>';
+      draftChildren.forEach((name, idx) => {
+        const div = document.createElement('div');
+        div.className = 'draft-item';
+        div.innerHTML = `
+          <input type="text" value="${escapeAttr(name)}" onchange="draftChildren[${idx}]=this.value">
+          <button class="del-btn" onclick="draftChildren.splice(${idx},1);renderDraft()">✕</button>
+        `;
+        box.appendChild(div);
+      });
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn-muted';
+      addBtn.textContent = '+ 加一筆子項';
+      addBtn.onclick = () => { draftChildren.push(''); renderDraft(); };
+      box.appendChild(addBtn);
+    }
+
+    async function applyTemplateToDate() {
+      const date = datePicker.value;
+      const unit = document.getElementById('unitCode').value.trim();
+      const labelMap = {
+        wall_check: '連續壁查驗',
+        wall_self: '連續壁自檢',
+        pile_check: '中間樁查驗',
+        pile_self: '中間樁自檢'
+      };
+      const type = document.getElementById('tplType').value;
+      const parentName = `${unit ? unit + ' ' : ''}${labelMap[type]}`;
+      const parentId = `${Date.now()}_p`;
+      const rows = [{ id: parentId, date, parentId: '', name: parentName, checked: false, photoUploaded: false, completedBy: '' }];
+
+      draftChildren.map(s => s.trim()).filter(Boolean).forEach((name, i) => {
+        rows.push({
+          id: `${Date.now()}_c_${i}`,
+          date,
+          parentId,
+          name,
+          checked: false,
+          photoUploaded: false,
+          completedBy: ''
+        });
+      });
+
+      items.push(...rows);
+      showAllDates = false;
+      document.getElementById('toggleAllDatesBtn').textContent = '顯示全部日期';
+      render();
+      await sendAction({ action: 'addBatch', rows });
+    }
+
     function loadLocal() {
-      items = JSON.parse(localStorage.getItem('hierarchicalChecklist')) || [];
+      items = JSON.parse(localStorage.getItem('datedChecklist')) || [];
       statusText.textContent = '本機模式（資料自動保存在此瀏覽器）';
       render();
     }
 
     function saveLocal() {
-      localStorage.setItem('hierarchicalChecklist', JSON.stringify(items));
+      localStorage.setItem('datedChecklist', JSON.stringify(items));
     }
 
     async function fetchItems() {
-      if (!USE_CLOUD) {
-        loadLocal();
-        return;
-      }
+      if (!USE_CLOUD) { loadLocal(); return; }
       if (isSyncing) return;
-      // 避免使用者正在輸入完成者名字時重繪打斷
-      if (document.activeElement && document.activeElement.classList.contains('user-input')) return;
-
+      if (document.activeElement && (document.activeElement.classList.contains('user-input') || document.activeElement.closest('#draftPreview'))) return;
       try {
-        const res = await fetch(API_URL);
+        const res = await fetch(API_URL.trim());
         items = await res.json();
         render();
-        const now = new Date().toLocaleTimeString('zh-TW', { hour12: false });
-        statusText.textContent = `雲端已同步（${now}）`;
-      } catch (err) {
+        statusText.textContent = `雲端已同步（${new Date().toLocaleTimeString('zh-TW', { hour12: false })}）`;
+      } catch (e) {
         statusText.textContent = '同步失敗，請檢查網路或網址';
       }
     }
 
     async function sendAction(payload) {
-      if (!USE_CLOUD) {
-        saveLocal();
-        return;
-      }
+      if (!USE_CLOUD) { saveLocal(); return; }
       isSyncing = true;
       statusText.textContent = '儲存中...';
       try {
-        await fetch(API_URL, {
+        await fetch(API_URL.trim(), {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
         statusText.textContent = '雲端已同步';
-      } catch (err) {
+      } catch (e) {
         statusText.textContent = '儲存失敗';
       } finally {
         isSyncing = false;
       }
     }
 
+    function toggleShowAllDates() {
+      showAllDates = !showAllDates;
+      document.getElementById('toggleAllDatesBtn').textContent = showAllDates ? '只看選定日期' : '顯示全部日期';
+      render();
+    }
+
     function render() {
+      const selectedDate = datePicker.value;
+      const filtered = showAllDates ? items : items.filter(i => i.date === selectedDate);
+      const parents = filtered.filter(i => !i.parentId);
       listBody.innerHTML = '';
-      const parents = items.filter(i => !i.parentId);
 
       if (parents.length === 0) {
-        listBody.innerHTML = '<tr><td colspan="4" class="empty">目前沒有項目，請從上方新增母項</td></tr>';
+        listBody.innerHTML = '<tr><td colspan="5" class="empty">此日期尚無項目，可手動新增或套用上方預設範本</td></tr>';
         return;
       }
 
       parents.forEach(parent => {
-        // 繪製母項
         listBody.appendChild(createRow(parent, false));
-        // 繪製該母項底下的子項
-        const children = items.filter(i => i.parentId === parent.id);
-        children.forEach(child => {
+        filtered.filter(i => i.parentId === parent.id).forEach(child => {
           listBody.appendChild(createRow(child, true));
         });
       });
@@ -267,48 +287,46 @@
     function createRow(item, isChild) {
       const tr = document.createElement('tr');
       tr.className = isChild ? 'child-row' : 'parent-row';
+      const badge = (!isChild && showAllDates && item.date) ? `<span class="date-badge">${escapeHtml(item.date)}</span>` : '';
       tr.innerHTML = `
-        <td class="check-col">
-          <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleItem('${item.id}', this.checked)">
-        </td>
-        <td class="name-cell ${item.checked ? 'done-text' : ''}">${escapeHtml(item.name)}</td>
-        <td class="user-col">
-          <input type="text" class="user-input" placeholder="輸入姓名"
-            value="${escapeAttr(item.completedBy || '')}"
-            onchange="updateUser('${item.id}', this.value)">
-        </td>
-        <td class="action-col">
-          ${!isChild ? `<button class="sub-btn" onclick="addChildItem('${item.id}', '${escapeAttr(item.name)}')">+ 子項</button>` : ''}
-          <button class="del-btn" onclick="deleteItem('${item.id}', ${isChild})" title="刪除">✕</button>
+        <td class="center"><input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleField('${item.id}','checked',this.checked)"></td>
+        <td class="center"><input type="checkbox" ${item.photoUploaded ? 'checked' : ''} onchange="toggleField('${item.id}','photoUploaded',this.checked)"></td>
+        <td class="name-cell ${item.checked ? 'done-text' : ''}">${badge}${escapeHtml(item.name)}</td>
+        <td><input type="text" class="user-input" placeholder="姓名" value="${escapeAttr(item.completedBy || '')}" onchange="updateUser('${item.id}',this.value)"></td>
+        <td class="center">
+          ${!isChild ? `<button class="btn-soft" style="padding:3px 7px;font-size:0.78rem" onclick="addChildItem('${item.id}','${escapeAttr(item.name)}')">+子項</button>` : ''}
+          <button class="edit-name-btn" title="修改名稱" onclick="renameItem('${item.id}','${escapeAttr(item.name)}')">✎</button>
+          <button class="del-btn" title="刪除" onclick="deleteItem('${item.id}',${isChild})">✕</button>
         </td>
       `;
       return tr;
     }
 
     async function addParentItem() {
-      const name = input.value.trim();
+      const name = itemInput.value.trim();
       if (!name) return;
-      const newItem = { id: String(Date.now()), parentId: '', name, checked: false, completedBy: '' };
-      items.push(newItem);
-      input.value = '';
+      const row = { id: String(Date.now()), date: datePicker.value, parentId: '', name, checked: false, photoUploaded: false, completedBy: '' };
+      items.push(row);
+      itemInput.value = '';
       render();
-      await sendAction({ action: 'add', id: newItem.id, parentId: '', name: newItem.name });
+      await sendAction({ action: 'addBatch', rows: [row] });
     }
 
     async function addChildItem(parentId, parentName) {
-      const name = prompt(`在「${parentName}」底下新增子項：\n（例如：超音波、穩定液、深度）`);
+      const parent = items.find(i => i.id === parentId);
+      const name = prompt(`在「${parentName}」新增子項：`);
       if (!name || !name.trim()) return;
-      const newItem = { id: String(Date.now()), parentId, name: name.trim(), checked: false, completedBy: '' };
-      items.push(newItem);
+      const row = { id: String(Date.now()), date: parent ? parent.date : datePicker.value, parentId, name: name.trim(), checked: false, photoUploaded: false, completedBy: '' };
+      items.push(row);
       render();
-      await sendAction({ action: 'add', id: newItem.id, parentId, name: newItem.name });
+      await sendAction({ action: 'addBatch', rows: [row] });
     }
 
-    async function toggleItem(id, checked) {
+    async function toggleField(id, field, value) {
       const target = items.find(i => i.id === id);
-      if (target) target.checked = checked;
+      if (target) target[field] = value;
       render();
-      await sendAction({ action: 'toggle', id, checked });
+      await sendAction({ action: field === 'checked' ? 'toggle' : 'togglePhoto', id, [field]: value });
     }
 
     async function updateUser(id, value) {
@@ -318,35 +336,33 @@
       await sendAction({ action: 'updateUser', id, completedBy });
     }
 
+    async function renameItem(id, oldName) {
+      const next = prompt('修改項目名稱：', oldName);
+      if (!next || !next.trim()) return;
+      const name = next.trim();
+      const target = items.find(i => i.id === id);
+      if (target) target.name = name;
+      render();
+      await sendAction({ action: 'rename', id, name });
+    }
+
     async function deleteItem(id, isChild) {
-      if (!isChild) {
-        const hasChildren = items.some(i => i.parentId === id);
-        if (hasChildren && !confirm('刪除此母項會一併刪除底下的所有子項，確定嗎？')) return;
-      }
+      if (!isChild && items.some(i => i.parentId === id) && !confirm('刪除此母項會一併刪除子項，確定嗎？')) return;
       items = items.filter(i => i.id !== id && i.parentId !== id);
       render();
       await sendAction({ action: 'delete', id });
     }
 
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
+    function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+    function escapeAttr(t) { return String(t).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
-    function escapeAttr(text) {
-      return String(text).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
+    datePicker.value = todayStr();
+    datePicker.addEventListener('change', () => { showAllDates = false; document.getElementById('toggleAllDatesBtn').textContent = '顯示全部日期'; render(); });
+    itemInput.addEventListener('keydown', e => { if (e.key === 'Enter') addParentItem(); });
 
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') addParentItem();
-    });
-
+    buildDraft();
     fetchItems();
-    if (USE_CLOUD) {
-      setInterval(fetchItems, 5000);
-    }
+    if (USE_CLOUD) setInterval(fetchItems, 5000);
   </script>
-
 </body>
 </html>
