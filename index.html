@@ -126,4 +126,46 @@
       color: #334155;
       border: 1px solid #cbd5e1;
       border-radius: 4px;
-      padding: 1px
+      padding: 1px 6px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .collapse-btn:hover { background: #e2e8f0; }
+    .row-collapse-btn { margin-right: 6px; }
+    .progress-tag { font-size: 0.78rem; font-weight: normal; color: #64748b; margin-left: 6px; }
+    .done-text { text-decoration: line-through; color: #9ca3af !important; }
+    .muted-dash { color: #94a3b8; font-size: 0.85rem; }
+    .user-wrap { display: flex; align-items: center; gap: 4px; }
+    .user-select { width: 112px; padding: 5px 6px; font-size: 0.88rem; }
+    .add-user-btn {
+      background: #f1f5f9;
+      color: #2563eb;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 4px 7px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .action-cell { white-space: nowrap; }
+    .edit-name-btn, .del-btn { background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 0.95rem; padding: 2px 4px; }
+    .edit-name-btn:hover { color: #2563eb; }
+    .del-btn:hover { color: #ef4444; }
+    .empty { text-align: center; color: #888; padding: 24px; }
+  </style>
+</head>
+<body>
+
+  <h2>查驗勾選清單</h2>
+  <div class="status-bar">
+    <span id="statusText"></span>
+    <button class="btn-muted" style="padding:3px 9px;font-size:0.8rem" onclick="fetchItems(true)">立即同步</button>
+    <button class="btn-soft" id="retryBtn" style="padding:3px 9px;font-size:0.8rem;display:none" onclick="flushQueue()">重試未送出（0）</button>
+  </div>
+
+  <!-- 日期與新增母項 -->
+  <div class="panel">
+    <div class="row-flex">
+      <label>日期：</label>
+      <input type="date" id="datePicker">
+      <input type="text" id="itemInput" class="grow" placeholder="手動新增母項（例如：A33連續壁查驗）">
+      <button class="btn-primary" onclick="addParentItem()">新增
