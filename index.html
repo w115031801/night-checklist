@@ -7,7 +7,7 @@
   <style>
     body {
       font-family: "Microsoft JhengHei", system-ui, sans-serif;
-      max-width: 920px;
+      max-width: 960px;
       margin: 32px auto;
       padding: 0 16px;
       background-color: #f9fafb;
@@ -62,6 +62,26 @@
     .draft-item { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
     .draft-item input { flex: 1; }
     .hint { font-size: 0.85rem; color: #666; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .roster-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #f1f5f9;
+      color: #334155;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.84rem;
+    }
+    .chip button {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      padding: 0 2px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .chip button:hover { color: #dc2626; }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -78,10 +98,36 @@
     tr.parent-row { background: #fff; }
     tr.parent-row td.name-cell { font-weight: bold; }
     tr.child-row { background: #fcfcfd; }
-    tr.child-row td.name-cell { padding-left: 30px; color: #444; }
+    tr.child-row td.name-cell { padding-left: 38px; color: #444; }
     tr.child-row td.name-cell::before { content: "└ "; color: #9ca3af; }
+    .collapse-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.78rem;
+      margin-right: 6px;
+      cursor: pointer;
+    }
+    .progress-tag {
+      font-size: 0.78rem;
+      font-weight: normal;
+      color: #64748b;
+      margin-left: 6px;
+    }
     .done-text { text-decoration: line-through; color: #9ca3af !important; }
-    .user-input { width: 110px; box-sizing: border-box; padding: 5px 7px; font-size: 0.88rem; }
+    .user-wrap { display: flex; align-items: center; gap: 4px; }
+    .user-select { width: 112px; padding: 5px 6px; font-size: 0.88rem; }
+    .add-user-btn {
+      background: #f1f5f9;
+      color: #2563eb;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 4px 7px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
     .action-cell { white-space: nowrap; }
     .edit-name-btn, .del-btn { background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 0.95rem; padding: 2px 4px; }
     .edit-name-btn:hover { color: #2563eb; }
@@ -107,7 +153,7 @@
     </div>
   </div>
 
-  <!-- 預設範本區：施工項目、查驗/自檢分開，並可直接在網頁新增工項 -->
+  <!-- 預設範本區 -->
   <div class="panel">
     <div class="row-flex">
       <strong>預設範本：</strong>
@@ -131,13 +177,25 @@
     </div>
   </div>
 
+  <!-- 完成者名單管理 -->
+  <div class="panel">
+    <div class="row-flex">
+      <strong>完成者名單：</strong>
+      <input type="text" id="newRosterName" style="width:160px" placeholder="輸入人名">
+      <button class="btn-muted" onclick="addRosterFromInput()">+ 新增人名</button>
+      <button class="btn-muted" onclick="toggleAllGroups(true)">全部展開</button>
+      <button class="btn-muted" onclick="toggleAllGroups(false)">全部摺疊</button>
+    </div>
+    <div class="roster-chips" id="rosterChips"></div>
+  </div>
+
   <table>
     <thead>
       <tr>
         <th class="center" style="width:56px">完成</th>
         <th class="center" style="width:76px">已上傳相片</th>
         <th>項目名稱</th>
-        <th style="width:125px">完成者</th>
+        <th style="width:155px">完成者</th>
         <th class="center" style="width:130px">操作</th>
       </tr>
     </thead>
@@ -149,7 +207,6 @@
     const USE_CLOUD = /^https?:\/\//i.test(API_URL.trim());
 
     const DEFAULT_WORK_TYPES = ['連續壁', '中間樁'];
-
     const DEFAULT_TEMPLATES = {
       '連續壁__check': ['超音波', '穩定液', '深度', '水平垂直度', '混凝土取樣'],
       '連續壁__self': ['超音波', '穩定液', '深度'],
@@ -164,10 +221,13 @@
     const listBody = document.getElementById('listBody');
     const statusText = document.getElementById('statusText');
     const templateSummary = document.getElementById('templateSummary');
+    const rosterChips = document.getElementById('rosterChips');
 
     let items = [];
     let workTypes = loadLocalWorkTypes();
     let templates = loadLocalTemplates();
+    let roster = loadLocalRoster();
+    let collapsedIds = loadLocalCollapsed();
     let draftChildren = [];
     let isSyncing = false;
     let isDirtyTemplate = false;
@@ -183,22 +243,101 @@
       } catch {}
       return [...DEFAULT_WORK_TYPES];
     }
-
-    function saveLocalWorkTypes() {
-      localStorage.setItem('customWorkTypes', JSON.stringify(workTypes));
-    }
+    function saveLocalWorkTypes() { localStorage.setItem('customWorkTypes', JSON.stringify(workTypes)); }
 
     function loadLocalTemplates() {
       try {
         const saved = JSON.parse(localStorage.getItem('customChecklistTemplatesV2'));
         return { ...DEFAULT_TEMPLATES, ...(saved || {}) };
-      } catch {
-        return { ...DEFAULT_TEMPLATES };
+      } catch { return { ...DEFAULT_TEMPLATES }; }
+    }
+    function saveLocalTemplates() { localStorage.setItem('customChecklistTemplatesV2', JSON.stringify(templates)); }
+
+    function loadLocalRoster() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('checklistRoster'));
+        return Array.isArray(saved) ? saved : [];
+      } catch { return []; }
+    }
+    function saveLocalRoster() { localStorage.setItem('checklistRoster', JSON.stringify(roster)); }
+
+    function loadLocalCollapsed() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('checklistCollapsedIds'));
+        return Array.isArray(saved) ? saved : [];
+      } catch { return []; }
+    }
+    function saveLocalCollapsed() { localStorage.setItem('checklistCollapsedIds', JSON.stringify(collapsedIds)); }
+
+    function renderRosterChips() {
+      rosterChips.innerHTML = '';
+      if (roster.length === 0) {
+        rosterChips.innerHTML = '<span style="font-size:0.82rem;color:#94a3b8;">尚未新增人名，可在上方輸入或於表格列按 +</span>';
+        return;
+      }
+      roster.forEach(name => {
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.innerHTML = `${escapeHtml(name)}<button title="移除人名" onclick="removeRosterName('${escapeAttr(name)}')">✕</button>`;
+        rosterChips.appendChild(chip);
+      });
+    }
+
+    async function addRosterName(rawName) {
+      const name = (rawName || '').trim();
+      if (!name) return;
+      if (!roster.includes(name)) {
+        roster.push(name);
+        saveLocalRoster();
+        renderRosterChips();
+        render();
+        await sendAction({ action: 'saveRoster', roster });
       }
     }
 
-    function saveLocalTemplates() {
-      localStorage.setItem('customChecklistTemplatesV2', JSON.stringify(templates));
+    async function addRosterFromInput() {
+      const el = document.getElementById('newRosterName');
+      await addRosterName(el.value);
+      el.value = '';
+    }
+
+    async function removeRosterName(name) {
+      roster = roster.filter(n => n !== name);
+      saveLocalRoster();
+      renderRosterChips();
+      render();
+      await sendAction({ action: 'saveRoster', roster });
+    }
+
+    async function promptAddUserForRow(id) {
+      const name = prompt('新增完成者人名：');
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      await addRosterName(clean);
+      await updateUser(id, clean);
+      render();
+    }
+
+    function toggleCollapse(parentId) {
+      if (collapsedIds.includes(parentId)) {
+        collapsedIds = collapsedIds.filter(x => x !== parentId);
+      } else {
+        collapsedIds.push(parentId);
+      }
+      saveLocalCollapsed();
+      render();
+    }
+
+    function toggleAllGroups(expand) {
+      const parents = items.filter(i => i.date === datePicker.value && !i.parentId);
+      if (expand) {
+        const ids = new Set(parents.map(p => p.id));
+        collapsedIds = collapsedIds.filter(id => !ids.has(id));
+      } else {
+        parents.forEach(p => { if (!collapsedIds.includes(p.id)) collapsedIds.push(p.id); });
+      }
+      saveLocalCollapsed();
+      render();
     }
 
     function renderWorkTypeOptions(selectedValue) {
@@ -210,11 +349,7 @@
         opt.textContent = wt;
         workTypeEl.appendChild(opt);
       });
-      if (workTypes.includes(current)) {
-        workTypeEl.value = current;
-      } else if (workTypes.length > 0) {
-        workTypeEl.value = workTypes[0];
-      }
+      workTypeEl.value = workTypes.includes(current) ? current : (workTypes[0] || '');
     }
 
     function getDefaultChildrenFor(workType, mode) {
@@ -246,20 +381,15 @@
       if (!templates[checkKey]) templates[checkKey] = ['施工查驗', '混凝土取樣'];
       if (!templates[selfKey]) templates[selfKey] = ['施工自檢'];
       saveLocalTemplates();
-
       renderWorkTypeOptions(wt);
       loadTemplateToDraft();
-
       await sendAction({ action: 'saveTemplate', key: checkKey, label: `${wt}查驗`, children: templates[checkKey] });
       await sendAction({ action: 'saveTemplate', key: selfKey, label: `${wt}自檢`, children: templates[selfKey] });
       statusText.textContent = `已新增工項「${wt}」`;
     }
 
     function removeWorkType() {
-      if (workTypes.length <= 1) {
-        alert('至少需要保留一個施工項目。');
-        return;
-      }
+      if (workTypes.length <= 1) { alert('至少需要保留一個施工項目。'); return; }
       const wt = workTypeEl.value;
       if (!confirm(`要從選單移除工項「${wt}」嗎？（已建立的查驗清單不會被刪除）`)) return;
       workTypes = workTypes.filter(x => x !== wt);
@@ -340,15 +470,7 @@
       const rows = [{ id: parentId, date, parentId: '', name: parentName, checked: false, photoUploaded: false, completedBy: '' }];
 
       draftChildren.map(s => s.trim()).filter(Boolean).forEach((name, i) => {
-        rows.push({
-          id: `${Date.now()}_c_${i}`,
-          date,
-          parentId,
-          name,
-          checked: false,
-          photoUploaded: false,
-          completedBy: ''
-        });
+        rows.push({ id: `${Date.now()}_c_${i}`, date, parentId, name, checked: false, photoUploaded: false, completedBy: '' });
       });
 
       items.push(...rows);
@@ -361,10 +483,7 @@
       statusText.textContent = '本機模式（資料自動保存在此瀏覽器）';
       render();
     }
-
-    function saveLocal() {
-      localStorage.setItem('datedChecklist', JSON.stringify(items));
-    }
+    function saveLocal() { localStorage.setItem('datedChecklist', JSON.stringify(items)); }
 
     function mergeCloudTemplates(cloudTemplates) {
       if (!cloudTemplates || typeof cloudTemplates !== 'object') return;
@@ -375,7 +494,6 @@
         pile_check: { key: '中間樁__check', wt: '中間樁' },
         pile_self: { key: '中間樁__self', wt: '中間樁' }
       };
-
       Object.entries(cloudTemplates).forEach(([key, val]) => {
         const children = Array.isArray(val && val.children) ? val.children : [];
         if (legacyMap[key]) {
@@ -387,7 +505,6 @@
           if (wt) discoveredTypes.add(wt);
         }
       });
-
       workTypes = Array.from(discoveredTypes);
       saveLocalWorkTypes();
       saveLocalTemplates();
@@ -397,7 +514,7 @@
       if (!USE_CLOUD) { loadLocal(); return; }
       if (isSyncing && !force) return;
       const active = document.activeElement;
-      const typingInPanel = active && (active.classList.contains('user-input') || active.closest('.panel'));
+      const typingInPanel = active && (active.tagName === 'SELECT' || active.closest('.panel'));
       if (typingInPanel && !force) return;
 
       try {
@@ -406,6 +523,11 @@
         const data = await res.json();
         items = (data.items || []).map(r => ({ ...r, date: normalizeDate(r.date) }));
 
+        if (Array.isArray(data.roster)) {
+          roster = Array.from(new Set([...roster, ...data.roster]));
+          saveLocalRoster();
+          renderRosterChips();
+        }
         if (data.templates) {
           const prevSelected = workTypeEl.value;
           mergeCloudTemplates(data.templates);
@@ -451,21 +573,46 @@
       }
 
       parents.forEach(parent => {
-        listBody.appendChild(createRow(parent, false));
-        filtered.filter(i => i.parentId === parent.id).forEach(child => {
-          listBody.appendChild(createRow(child, true));
-        });
+        const children = filtered.filter(i => i.parentId === parent.id);
+        const isCollapsed = collapsedIds.includes(parent.id);
+        listBody.appendChild(createRow(parent, false, children, isCollapsed));
+        if (!isCollapsed) {
+          children.forEach(child => listBody.appendChild(createRow(child, true, [], false)));
+        }
       });
     }
 
-    function createRow(item, isChild) {
+    function buildUserSelectHtml(item) {
+      const options = new Set(['', ...roster]);
+      if (item.completedBy) options.add(item.completedBy);
+      const optsHtml = Array.from(options).map(name => {
+        const selected = name === (item.completedBy || '') ? 'selected' : '';
+        const label = name === '' ? '選擇人名' : escapeHtml(name);
+        return `<option value="${escapeAttr(name)}" ${selected}>${label}</option>`;
+      }).join('');
+      return `
+        <div class="user-wrap">
+          <select class="user-select" onchange="updateUser('${item.id}',this.value)">${optsHtml}</select>
+          <button class="add-user-btn" title="新增人名" onclick="promptAddUserForRow('${item.id}')">+</button>
+        </div>
+      `;
+    }
+
+    function createRow(item, isChild, children, isCollapsed) {
       const tr = document.createElement('tr');
       tr.className = isChild ? 'child-row' : 'parent-row';
+      let prefixHtml = '';
+      let progressHtml = '';
+      if (!isChild && children.length > 0) {
+        const doneCount = children.filter(c => c.checked).length;
+        prefixHtml = `<button class="collapse-btn" onclick="toggleCollapse('${item.id}')">${isCollapsed ? '▸' : '▾'}</button>`;
+        progressHtml = `<span class="progress-tag">(${doneCount}/${children.length})</span>`;
+      }
       tr.innerHTML = `
         <td class="center"><input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleField('${item.id}','checked',this.checked)"></td>
         <td class="center"><input type="checkbox" ${item.photoUploaded ? 'checked' : ''} onchange="toggleField('${item.id}','photoUploaded',this.checked)"></td>
-        <td class="name-cell ${item.checked ? 'done-text' : ''}">${escapeHtml(item.name)}</td>
-        <td><input type="text" class="user-input" placeholder="姓名" value="${escapeAttr(item.completedBy || '')}" onchange="updateUser('${item.id}',this.value)"></td>
+        <td class="name-cell ${item.checked ? 'done-text' : ''}">${prefixHtml}${escapeHtml(item.name)}${progressHtml}</td>
+        <td>${buildUserSelectHtml(item)}</td>
         <td class="center action-cell">
           ${!isChild ? `<button class="btn-soft" style="padding:3px 7px;font-size:0.78rem" onclick="addChildItem('${item.id}','${escapeAttr(item.name)}')">+子項</button>` : ''}
           <button class="edit-name-btn" title="修改名稱" onclick="renameItem('${item.id}','${escapeAttr(item.name)}')">✎</button>
@@ -491,19 +638,43 @@
       if (!name || !name.trim()) return;
       const row = { id: String(Date.now()), date: parent ? parent.date : datePicker.value, parentId, name: name.trim(), checked: false, photoUploaded: false, completedBy: '' };
       items.push(row);
+      collapsedIds = collapsedIds.filter(id => id !== parentId);
+      saveLocalCollapsed();
+      await syncParentCompletion(parentId);
       render();
       await sendAction({ action: 'addBatch', rows: [row] });
     }
 
+    async function syncParentCompletion(parentId) {
+      if (!parentId) return;
+      const parent = items.find(i => i.id === parentId);
+      const children = items.filter(i => i.parentId === parentId);
+      if (!parent || children.length === 0) return;
+      const allDone = children.every(c => c.checked);
+      if (parent.checked !== allDone) {
+        parent.checked = allDone;
+        await sendAction({ action: 'toggle', id: parent.id, checked: allDone });
+      }
+    }
+
     async function toggleField(id, field, value) {
       const target = items.find(i => i.id === id);
-      if (target) target[field] = value;
+      if (!target) return;
+      target[field] = value;
+
+      if (field === 'checked' && target.parentId) {
+        await sendAction({ action: 'toggle', id, checked: value });
+        await syncParentCompletion(target.parentId);
+        render();
+        return;
+      }
+
       render();
       await sendAction({ action: field === 'checked' ? 'toggle' : 'togglePhoto', id, [field]: value });
     }
 
     async function updateUser(id, value) {
-      const completedBy = value.trim();
+      const completedBy = (value || '').trim();
       const target = items.find(i => i.id === id);
       if (target) target.completedBy = completedBy;
       await sendAction({ action: 'updateUser', id, completedBy });
@@ -520,8 +691,11 @@
     }
 
     async function deleteItem(id, isChild) {
+      const target = items.find(i => i.id === id);
+      const parentId = target ? target.parentId : '';
       if (!isChild && items.some(i => i.parentId === id) && !confirm('刪除此母項會一併刪除子項，確定嗎？')) return;
       items = items.filter(i => i.id !== id && i.parentId !== id);
+      if (isChild && parentId) await syncParentCompletion(parentId);
       render();
       await sendAction({ action: 'delete', id });
     }
@@ -532,11 +706,13 @@
     datePicker.value = todayStr();
     datePicker.addEventListener('change', render);
     itemInput.addEventListener('keydown', e => { if (e.key === 'Enter') addParentItem(); });
+    document.getElementById('newRosterName').addEventListener('keydown', e => { if (e.key === 'Enter') addRosterFromInput(); });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && USE_CLOUD) fetchItems(true);
     });
 
     renderWorkTypeOptions();
+    renderRosterChips();
     loadTemplateToDraft();
     fetchItems(true);
     if (USE_CLOUD) setInterval(() => fetchItems(false), 4000);
