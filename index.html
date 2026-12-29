@@ -5,167 +5,392 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>查驗勾選清單（依日期＋範本）</title>
   <style>
-    body {
-      font-family: "Microsoft JhengHei", system-ui, sans-serif;
-      max-width: 960px;
-      margin: 32px auto;
-      padding: 0 16px;
-      background-color: #f9fafb;
-      color: #333;
-    }
+    body { font-family: "Microsoft JhengHei", system-ui, sans-serif; max-width: 960px; margin: 32px auto; padding: 0 16px; background: #f9fafb; color: #333; }
     h2 { text-align: center; margin: 0 0 6px; font-size: 1.5rem; }
-    .status-bar {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 10px;
-      font-size: 0.85rem;
-      color: #666;
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-    }
+    .status-bar { display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 0.85rem; color: #666; margin-bottom: 16px; flex-wrap: wrap; }
     .status-err { color: #dc2626; font-weight: bold; }
-    .panel {
-      background: #fff;
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
-      padding: 14px;
-      margin-bottom: 14px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-    }
-    .panel-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .panel-body {
-      margin-top: 10px;
-    }
-    .panel-body.collapsed {
-      display: none;
-    }
-    .table-toolbar {
-      display: flex;
-      justify-content: flex-end;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
+    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .panel-header { display: flex; align-items: center; gap: 8px; }
+    .panel-body { margin-top: 10px; }
+    .panel-body.collapsed { display: none; }
+    .table-toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px; }
     .row-flex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    input[type="date"], input[type="text"], select {
-      padding: 8px 10px;
-      font-size: 0.95rem;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      outline: none;
-      background: #fff;
-    }
-    input:focus, select:focus { border-color: #2563eb; }
+    input[type="date"], input[type="text"], select { padding: 8px 10px; font-size: 0.95rem; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; }
     .grow { flex: 1; min-width: 180px; }
-    button {
-      padding: 8px 14px;
-      font-size: 0.92rem;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
+    button { padding: 8px 14px; font-size: 0.92rem; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; }
     .btn-primary { background: #2563eb; color: #fff; }
-    .btn-primary:hover { background: #1d4ed8; }
     .btn-soft { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
-    .btn-soft:hover { background: #dbeafe; }
     .btn-muted { background: #f1f5f9; color: #334155; }
-    .btn-muted:hover { background: #e2e8f0; }
     .btn-danger-soft { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-    .btn-danger-soft:hover { background: #fee2e2; }
     .template-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e5e7eb; }
     .draft-item { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
     .draft-item input { flex: 1; }
     .hint { font-size: 0.85rem; color: #666; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .roster-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      background: #f1f5f9;
-      color: #334155;
-      border-radius: 999px;
-      padding: 3px 10px;
-      font-size: 0.84rem;
-    }
-    .chip button {
-      background: none;
-      border: none;
-      color: #94a3b8;
-      padding: 0 2px;
-      font-size: 0.85rem;
-      cursor: pointer;
-    }
-    .chip button:hover { color: #dc2626; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: #fff;
-      border-radius: 8px;
-      overflow: hidden;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-    }
+    .chip { display: inline-flex; align-items: center; gap: 4px; background: #f1f5f9; color: #334155; border-radius: 999px; padding: 3px 10px; font-size: 0.84rem; }
+    .chip button { background: none; color: #94a3b8; padding: 0 2px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     th, td { padding: 9px 10px; border-bottom: 1px solid #eee; vertical-align: middle; font-size: 0.93rem; }
-    th { background: #f1f5f9; font-weight: bold; text-align: left; }
-    .center { text-align: center; }
-    th.center { text-align: center; }
+    th { background: #f1f5f9; text-align: left; }
+    .center, th.center { text-align: center; }
     input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
     input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.75; }
-    tr.parent-row { background: #fff; }
     tr.parent-row td.name-cell { font-weight: bold; }
     tr.child-row { background: #fcfcfd; }
     tr.child-row td.name-cell { padding-left: 38px; color: #444; }
     tr.child-row td.name-cell::before { content: "└ "; color: #9ca3af; }
-    .collapse-btn {
-      background: #f1f5f9;
-      color: #334155;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
-      padding: 1px 6px;
-      font-size: 0.78rem;
-      cursor: pointer;
-    }
-    .collapse-btn:hover { background: #e2e8f0; }
+    .collapse-btn { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px 6px; font-size: 0.78rem; }
     .row-collapse-btn { margin-right: 6px; }
     .progress-tag { font-size: 0.78rem; font-weight: normal; color: #64748b; margin-left: 6px; }
     .done-text { text-decoration: line-through; color: #9ca3af !important; }
     .muted-dash { color: #94a3b8; font-size: 0.85rem; }
     .user-wrap { display: flex; align-items: center; gap: 4px; }
     .user-select { width: 112px; padding: 5px 6px; font-size: 0.88rem; }
-    .add-user-btn {
-      background: #f1f5f9;
-      color: #2563eb;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
-      padding: 4px 7px;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
+    .add-user-btn { background: #f1f5f9; color: #2563eb; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 7px; font-size: 0.82rem; }
     .action-cell { white-space: nowrap; }
-    .edit-name-btn, .del-btn { background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 0.95rem; padding: 2px 4px; }
-    .edit-name-btn:hover { color: #2563eb; }
-    .del-btn:hover { color: #ef4444; }
+    .edit-name-btn, .del-btn { background: none; color: #9ca3af; padding: 2px 4px; }
     .empty { text-align: center; color: #888; padding: 24px; }
   </style>
 </head>
 <body>
-
   <h2>查驗勾選清單</h2>
   <div class="status-bar">
-    <span id="statusText"></span>
+    <span id="statusText">初始化中...</span>
     <button class="btn-muted" style="padding:3px 9px;font-size:0.8rem" onclick="fetchItems(true)">立即同步</button>
     <button class="btn-soft" id="retryBtn" style="padding:3px 9px;font-size:0.8rem;display:none" onclick="flushQueue()">重試未送出（0）</button>
   </div>
 
-  <!-- 日期與新增母項 -->
   <div class="panel">
     <div class="row-flex">
       <label>日期：</label>
       <input type="date" id="datePicker">
       <input type="text" id="itemInput" class="grow" placeholder="手動新增母項（例如：A33連續壁查驗）">
-      <button class="btn-primary" onclick="addParentItem()">新增
+      <button class="btn-primary" onclick="addParentItem()">新增母項</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <button class="collapse-btn" id="tplPanelBtn" onclick="togglePanel('tpl')">▾</button>
+      <strong>預設範本</strong>
+    </div>
+    <div class="panel-body" id="tplPanelBody">
+      <div class="row-flex">
+        <select id="workType" onchange="loadTemplateToDraft()"></select>
+        <select id="inspectMode" onchange="loadTemplateToDraft()">
+          <option value="check">查驗</option>
+          <option value="self">自檢</option>
+        </select>
+        <input type="text" id="unitCode" value="A33" style="width:95px" placeholder="單元編號">
+        <button class="btn-soft" onclick="applyTemplateToDate()">套用至選定日期</button>
+        <button class="btn-muted" onclick="addWorkType()">+ 新增工項</button>
+        <button class="btn-danger-soft" onclick="removeWorkType()">刪除工項</button>
+      </div>
+      <div class="template-box">
+        <div class="hint">
+          <span id="templateSummary"></span>
+          <button class="btn-muted" style="padding:3px 9px;font-size:0.8rem" onclick="saveCurrentAsTemplateDefault()">儲存並同步此範本</button>
+          <button class="btn-muted" style="padding:3px 9px;font-size:0.8rem" onclick="resetTemplateDefault()">還原出廠預設</button>
+        </div>
+        <div id="draftPreview"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <button class="collapse-btn" id="rosterPanelBtn" onclick="togglePanel('roster')">▾</button>
+      <strong>完成者名單</strong>
+    </div>
+    <div class="panel-body" id="rosterPanelBody">
+      <div class="row-flex">
+        <input type="text" id="newRosterName" style="width:160px" placeholder="輸入人名">
+        <button class="btn-muted" onclick="addRosterFromInput()">+ 新增人名</button>
+      </div>
+      <div class="roster-chips" id="rosterChips"></div>
+    </div>
+  </div>
+
+  <div class="table-toolbar">
+    <button class="btn-muted" style="padding:6px 12px;font-size:0.86rem" onclick="toggleAllGroups(true)">全部展開</button>
+    <button class="btn-muted" style="padding:6px 12px;font-size:0.86rem" onclick="toggleAllGroups(false)">全部摺疊</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="center" style="width:56px">完成</th>
+        <th class="center" style="width:76px">已上傳相片</th>
+        <th>項目名稱</th>
+        <th style="width:155px">完成者</th>
+        <th class="center" style="width:130px">操作</th>
+      </tr>
+    </thead>
+    <tbody id="listBody"></tbody>
+  </table>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwRSMkaL65WegSW7L6zx4w6_8vgQilO5DqpZOLjqXoPV_eM2Dbj2z4Khm6rPQkeRuLR/exec';
+    const USE_CLOUD = /^https?:\/\//i.test(API_URL.trim());
+    const DEFAULT_WORK_TYPES = ['連續壁', '中間樁'];
+    const DEFAULT_TEMPLATES = {
+      '連續壁__check': ['超音波', '穩定液', '深度', '水平垂直度', '混凝土取樣'],
+      '連續壁__self': ['超音波', '穩定液', '深度'],
+      '中間樁__check': ['施工查驗', '混凝土取樣'],
+      '中間樁__self': ['施工自檢', '混凝土取樣']
+    };
+
+    const $ = id => document.getElementById(id);
+    const loadJson = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
+    const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+    const escHtml = t => { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
+    const escAttr = t => String(t).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    let items = [];
+    let workTypes = loadJson('customWorkTypes', DEFAULT_WORK_TYPES);
+    if (!Array.isArray(workTypes) || !workTypes.length) workTypes = [...DEFAULT_WORK_TYPES];
+    let templates = { ...DEFAULT_TEMPLATES, ...loadJson('customChecklistTemplatesV2', {}) };
+    let roster = Array.isArray(loadJson('checklistRoster', [])) ? loadJson('checklistRoster', []) : [];
+    let collapsedIds = Array.isArray(loadJson('checklistCollapsedIds', [])) ? loadJson('checklistCollapsedIds', []) : [];
+    let collapsedPanels = loadJson('checklistCollapsedPanels', { tpl: false, roster: false });
+    let pendingQueue = Array.isArray(loadJson('checklistPendingQueue', [])) ? loadJson('checklistPendingQueue', []) : [];
+    let pendingLocks = {};
+    let draftChildren = [];
+    let isFlushing = false;
+    let isDirtyTemplate = false;
+
+    const todayStr = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    };
+    const normDate = v => {
+      if (!v) return '';
+      const s = String(v).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? s : `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    };
+    const tplKey = (wt = $('workType').value, mode = $('inspectMode').value) => `${wt}__${mode}`;
+
+    function setStatus(msg, err = false) {
+      $('statusText').textContent = msg;
+      $('statusText').className = err ? 'status-err' : '';
+      $('retryBtn').style.display = pendingQueue.length ? 'inline-block' : 'none';
+      $('retryBtn').textContent = `重試未送出（${pendingQueue.length}）`;
+    }
+
+    function applyPanelState() {
+      ['tpl', 'roster'].forEach(k => {
+        const c = Boolean(collapsedPanels[k]);
+        $(`${k}PanelBody`).classList.toggle('collapsed', c);
+        $(`${k}PanelBtn`).textContent = c ? '▸' : '▾';
+      });
+    }
+    function togglePanel(k) {
+      collapsedPanels[k] = !collapsedPanels[k];
+      saveJson('checklistCollapsedPanels', collapsedPanels);
+      applyPanelState();
+    }
+
+    function renderWorkTypes(sel) {
+      const cur = sel || $('workType').value || workTypes[0];
+      $('workType').innerHTML = workTypes.map(w => `<option value="${escAttr(w)}">${escHtml(w)}</option>`).join('');
+      $('workType').value = workTypes.includes(cur) ? cur : workTypes[0];
+    }
+
+    function loadTemplateToDraft() {
+      const wt = $('workType').value;
+      const mode = $('inspectMode').value;
+      const list = templates[tplKey(wt, mode)];
+      draftChildren = Array.isArray(list) ? [...list] : (mode === 'check' ? ['施工查驗', '混凝土取樣'] : ['施工自檢']);
+      isDirtyTemplate = false;
+      $('templateSummary').textContent = `「${wt}${mode === 'check' ? '查驗' : '自檢'}」子項設定：`;
+      renderDraft();
+    }
+
+    function renderDraft() {
+      $('draftPreview').innerHTML = draftChildren.map((n, i) => `
+        <div class="draft-item">
+          <input type="text" value="${escAttr(n)}" oninput="draftChildren[${i}]=this.value;isDirtyTemplate=true;">
+          <button class="del-btn" onclick="draftChildren.splice(${i},1);isDirtyTemplate=true;renderDraft()">✕</button>
+        </div>
+      `).join('') + `<button class="btn-muted" onclick="draftChildren.push('');isDirtyTemplate=true;renderDraft()">+ 加一筆子項</button>`;
+    }
+
+    function renderRoster() {
+      $('rosterChips').innerHTML = roster.length
+        ? roster.map(n => `<span class="chip">${escHtml(n)}<button onclick="removeRoster('${escAttr(n)}')">✕</button></span>`).join('')
+        : '<span style="font-size:0.82rem;color:#94a3b8;">尚未新增人名</span>';
+    }
+
+    function enqueue(payload) {
+      if (payload.id) pendingLocks[payload.id] = Date.now() + 8000;
+      pendingQueue.push(payload);
+      saveJson('checklistPendingQueue', pendingQueue);
+      saveJson('datedChecklist', items);
+      flushQueue();
+    }
+
+    async function flushQueue() {
+      if (!USE_CLOUD || isFlushing || !pendingQueue.length) return;
+      isFlushing = true;
+      setStatus(`儲存中（剩 ${pendingQueue.length} 筆）...`);
+      while (pendingQueue.length) {
+        const p = pendingQueue[0];
+        try {
+          const res = await fetch(API_URL.trim(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p), cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data && data.ok === false) throw new Error(data.error || '寫入失敗');
+          pendingQueue.shift();
+          saveJson('checklistPendingQueue', pendingQueue);
+          if (p.id) delete pendingLocks[p.id];
+          setStatus(`雲端已同步（${new Date().toLocaleTimeString('zh-TW', { hour12: false })}）`);
+        } catch (e) {
+          setStatus(`儲存失敗：${e.message}`, true);
+          break;
+        }
+      }
+      isFlushing = false;
+    }
+
+    function reconcileParents() {
+      const parentIds = new Set(items.filter(i => i.parentId).map(i => String(i.parentId)));
+      items.forEach(p => {
+        if (p.parentId || !parentIds.has(String(p.id))) return;
+        const kids = items.filter(c => String(c.parentId) === String(p.id));
+        const done = kids.length > 0 && kids.every(c => Boolean(c.checked));
+        if (Boolean(p.checked) !== done) {
+          p.checked = done;
+          enqueue({ action: 'toggle', id: p.id, checked: done });
+        }
+      });
+    }
+
+    async function fetchItems(force = false) {
+      if (!USE_CLOUD) { items = loadJson('datedChecklist', []); setStatus('本機模式'); render(); return; }
+      if (isFlushing && !force) return;
+      const active = document.activeElement;
+      if (active && (active.classList.contains('user-select') || active.closest('.panel')) && !force) return;
+      try {
+        const res = await fetch(`${API_URL.trim()}?_t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const now = Date.now();
+        const localMap = new Map(items.map(i => [String(i.id), i]));
+        items = (Array.isArray(data.items) ? data.items : []).map(r => {
+          const id = String(r.id);
+          const norm = { ...r, id, date: normDate(r.date) };
+          if (pendingLocks[id] > now && localMap.has(id)) {
+            const loc = localMap.get(id);
+            return { ...norm, checked: loc.checked, photoUploaded: loc.photoUploaded, completedBy: loc.completedBy, name: loc.name };
+          }
+          return norm;
+        });
+        reconcileParents();
+        saveJson('datedChecklist', items);
+        if (Array.isArray(data.roster)) { roster = Array.from(new Set([...roster, ...data.roster])); saveJson('checklistRoster', roster); renderRoster(); }
+        if (data.templates && typeof data.templates === 'object') {
+          const legacy = { wall_check: '連續壁__check', wall_self: '連續壁__self', pile_check: '中間樁__check', pile_self: '中間樁__self' };
+          const types = new Set(workTypes);
+          Object.entries(data.templates).forEach(([k, v]) => {
+            const kids = Array.isArray(v && v.children) ? v.children : [];
+            const key = legacy[k] || k;
+            if (key.includes('__')) { templates[key] = kids; types.add(key.split('__')[0]); }
+          });
+          workTypes = Array.from(types);
+          saveJson('customWorkTypes', workTypes);
+          saveJson('customChecklistTemplatesV2', templates);
+          renderWorkTypes();
+          if (!isDirtyTemplate) loadTemplateToDraft();
+        }
+        render();
+        if (!pendingQueue.length) setStatus(`雲端已同步（${new Date().toLocaleTimeString('zh-TW', { hour12: false })}）`);
+      } catch (e) { setStatus(`同步失敗：${e.message}`, true); }
+    }
+
+    function render() {
+      const sel = $('datePicker').value;
+      const filtered = items.filter(i => i.date === sel);
+      const parents = filtered.filter(i => !i.parentId);
+      if (!parents.length) { $('listBody').innerHTML = '<tr><td colspan="5" class="empty">所選日期尚無項目</td></tr>'; return; }
+      let html = '';
+      parents.forEach(p => {
+        const kids = filtered.filter(c => c.parentId === p.id);
+        const collapsed = collapsedIds.includes(p.id);
+        const hasKids = kids.length > 0;
+        const allDone = hasKids && kids.every(c => c.checked);
+        const doneCount = kids.filter(c => c.checked).length;
+        html += `<tr class="parent-row">
+          <td class="center">${hasKids ? `<input type="checkbox" ${allDone ? 'checked' : ''} disabled>` : '<span class="muted-dash">—</span>'}</td>
+          <td class="center"><input type="checkbox" ${p.photoUploaded ? 'checked' : ''} onchange="toggleField('${p.id}','photoUploaded',this.checked)"></td>
+          <td class="name-cell ${allDone ? 'done-text' : ''}">${hasKids ? `<button class="collapse-btn row-collapse-btn" onclick="toggleCollapse('${p.id}')">${collapsed ? '▸' : '▾'}</button>` : ''}${escHtml(p.name)}${hasKids ? `<span class="progress-tag">(${doneCount}/${kids.length})</span>` : ''}</td>
+          <td><span class="muted-dash">—</span></td>
+          <td class="center action-cell"><button class="btn-soft" style="padding:3px 7px;font-size:0.78rem" onclick="addChild('${p.id}','${escAttr(p.name)}')">+子項</button><button class="edit-name-btn" onclick="renameItem('${p.id}','${escAttr(p.name)}')">✎</button><button class="del-btn" onclick="delItem('${p.id}',false)">✕</button></td>
+        </tr>`;
+        if (!collapsed) {
+          kids.forEach(c => {
+            const opts = Array.from(new Set(['', ...roster, ...(c.completedBy ? [c.completedBy] : [])]))
+              .map(n => `<option value="${escAttr(n)}" ${n === (c.completedBy || '') ? 'selected' : ''}>${n ? escHtml(n) : '選擇人名'}</option>`).join('');
+            html += `<tr class="child-row">
+              <td class="center"><input type="checkbox" ${c.checked ? 'checked' : ''} onchange="toggleField('${c.id}','checked',this.checked)"></td>
+              <td class="center"><input type="checkbox" ${c.photoUploaded ? 'checked' : ''} onchange="toggleField('${c.id}','photoUploaded',this.checked)"></td>
+              <td class="name-cell ${c.checked ? 'done-text' : ''}">${escHtml(c.name)}</td>
+              <td><div class="user-wrap"><select class="user-select" onchange="updateUser('${c.id}',this.value)">${opts}</select><button class="add-user-btn" onclick="promptUser('${c.id}')">+</button></div></td>
+              <td class="center action-cell"><button class="edit-name-btn" onclick="renameItem('${c.id}','${escAttr(c.name)}')">✎</button><button class="del-btn" onclick="delItem('${c.id}',true)">✕</button></td>
+            </tr>`;
+          });
+        }
+      });
+      $('listBody').innerHTML = html;
+    }
+
+    function toggleCollapse(id) { collapsedIds = collapsedIds.includes(id) ? collapsedIds.filter(x => x !== id) : [...collapsedIds, id]; saveJson('checklistCollapsedIds', collapsedIds); render(); }
+    function toggleAllGroups(exp) {
+      const pids = items.filter(i => i.date === $('datePicker').value && !i.parentId).map(i => i.id);
+      collapsedIds = exp ? collapsedIds.filter(id => !pids.includes(id)) : Array.from(new Set([...collapsedIds, ...pids]));
+      saveJson('checklistCollapsedIds', collapsedIds);
+      render();
+    }
+    function toggleField(id, f, v) {
+      const t = items.find(i => i.id === id);
+      if (!t || (f === 'checked' && !t.parentId)) return;
+      t[f] = v;
+      enqueue({ action: f === 'checked' ? 'toggle' : 'togglePhoto', id, [f]: v });
+      if (f === 'checked' && t.parentId) reconcileParents();
+      render();
+    }
+    function updateUser(id, v) { const t = items.find(i => i.id === id); if (!t || !t.parentId) return; t.completedBy = (v || '').trim(); enqueue({ action: 'updateUser', id, completedBy: t.completedBy }); }
+    async function addRosterName(raw) { const n = (raw || '').trim(); if (!n || roster.includes(n)) return; roster.push(n); saveJson('checklistRoster', roster); renderRoster(); render(); enqueue({ action: 'saveRoster', roster }); }
+    async function addRosterFromInput() { await addRosterName($('newRosterName').value); $('newRosterName').value = ''; }
+    function removeRoster(n) { roster = roster.filter(x => x !== n); saveJson('checklistRoster', roster); renderRoster(); render(); enqueue({ action: 'saveRoster', roster }); }
+    async function promptUser(id) { const n = prompt('新增完成者人名：'); if (!n || !n.trim()) return; await addRosterName(n.trim()); updateUser(id, n.trim()); render(); }
+    function addParentItem() { const n = $('itemInput').value.trim(); if (!n) return; const r = { id: String(Date.now()), date: $('datePicker').value, parentId: '', name: n, checked: false, photoUploaded: false, completedBy: '' }; items.push(r); $('itemInput').value = ''; render(); enqueue({ action: 'addBatch', rows: [r] }); }
+    function addChild(pid, pname) { const n = prompt(`在「${pname}」新增子項：`); if (!n || !n.trim()) return; const r = { id: String(Date.now()), date: $('datePicker').value, parentId: pid, name: n.trim(), checked: false, photoUploaded: false, completedBy: '' }; items.push(r); collapsedIds = collapsedIds.filter(x => x !== pid); saveJson('checklistCollapsedIds', collapsedIds); reconcileParents(); render(); enqueue({ action: 'addBatch', rows: [r] }); }
+    function applyTemplateToDate() {
+      const pid = `${Date.now()}_p`;
+      const name = `${$('unitCode').value.trim()}${$('workType').value}${$('inspectMode').value === 'check' ? '查驗' : '自檢'}`;
+      const rows = [{ id: pid, date: $('datePicker').value, parentId: '', name, checked: false, photoUploaded: false, completedBy: '' }];
+      draftChildren.map(s => s.trim()).filter(Boolean).forEach((c, i) => rows.push({ id: `${Date.now()}_c_${i}`, date: $('datePicker').value, parentId: pid, name: c, checked: false, photoUploaded: false, completedBy: '' }));
+      items.push(...rows); render(); enqueue({ action: 'addBatch', rows });
+    }
+    function addWorkType() { const n = prompt('新增施工項目：'); if (!n || !n.trim()) return; const wt = n.trim(); if (!workTypes.includes(wt)) { workTypes.push(wt); saveJson('customWorkTypes', workTypes); } const ck = `${wt}__check`, sk = `${wt}__self`; templates[ck] = templates[ck] || ['施工查驗', '混凝土取樣']; templates[sk] = templates[sk] || ['施工自檢']; saveJson('customChecklistTemplatesV2', templates); renderWorkTypes(wt); loadTemplateToDraft(); enqueue({ action: 'saveTemplate', key: ck, label: `${wt}查驗`, children: templates[ck] }); enqueue({ action: 'saveTemplate', key: sk, label: `${wt}自檢`, children: templates[sk] }); }
+    function removeWorkType() { if (workTypes.length <= 1) return alert('至少保留一個施工項目'); const wt = $('workType').value; if (!confirm(`移除「${wt}」？`)) return; workTypes = workTypes.filter(x => x !== wt); saveJson('customWorkTypes', workTypes); renderWorkTypes(); loadTemplateToDraft(); }
+    function saveCurrentAsTemplateDefault() { const wt = $('workType').value, mode = $('inspectMode').value, k = tplKey(wt, mode); templates[k] = draftChildren.map(s => s.trim()).filter(Boolean); saveJson('customChecklistTemplatesV2', templates); isDirtyTemplate = false; enqueue({ action: 'saveTemplate', key: k, label: `${wt}${mode === 'check' ? '查驗' : '自檢'}`, children: templates[k] }); }
+    function resetTemplateDefault() { const wt = $('workType').value, mode = $('inspectMode').value, k = tplKey(wt, mode); templates[k] = [...(DEFAULT_TEMPLATES[k] || (mode === 'check' ? ['施工查驗', '混凝土取樣'] : ['施工自檢']))]; saveJson('customChecklistTemplatesV2', templates); loadTemplateToDraft(); enqueue({ action: 'saveTemplate', key: k, label: `${wt}${mode === 'check' ? '查驗' : '自檢'}`, children: templates[k] }); }
+    function renameItem(id, oldName) { const n = prompt('修改項目名稱：', oldName); if (!n || !n.trim()) return; const t = items.find(i => i.id === id); if (t) t.name = n.trim(); render(); enqueue({ action: 'rename', id, name: n.trim() }); }
+    function delItem(id, isChild) { const t = items.find(i => i.id === id); const pid = t ? t.parentId : ''; if (!isChild && items.some(i => i.parentId === id) && !confirm('刪除此母項會一併刪除子項，確定嗎？')) return; items = items.filter(i => i.id !== id && i.parentId !== id); if (isChild && pid) reconcileParents(); render(); enqueue({ action: 'delete', id }); }
+
+    try {
+      $('datePicker').value = todayStr();
+      $('datePicker').addEventListener('change', render);
+      $('itemInput').addEventListener('keydown', e => { if (e.key === 'Enter') addParentItem(); });
+      $('newRosterName').addEventListener('keydown', e => { if (e.key === 'Enter') addRosterFromInput(); });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && USE_CLOUD) { flushQueue(); fetchItems(true); } });
+      applyPanelState(); renderWorkTypes(); renderRoster(); loadTemplateToDraft(); render();
+      flushQueue(); fetchItems(true);
+      if (USE_CLOUD) setInterval(() => fetchItems(false), 5000);
+    } catch (e) { setStatus(`初始化錯誤：${e.message}`, true); }
+  </script>
+</body>
+</html>
