@@ -22,7 +22,9 @@
       font-size: 0.85rem;
       color: #666;
       margin-bottom: 16px;
+      flex-wrap: wrap;
     }
+    .status-err { color: #dc2626; font-weight: bold; }
     .panel {
       background: #fff;
       border: 1px solid #e5e7eb;
@@ -110,12 +112,7 @@
       margin-right: 6px;
       cursor: pointer;
     }
-    .progress-tag {
-      font-size: 0.78rem;
-      font-weight: normal;
-      color: #64748b;
-      margin-left: 6px;
-    }
+    .progress-tag { font-size: 0.78rem; font-weight: normal; color: #64748b; margin-left: 6px; }
     .done-text { text-decoration: line-through; color: #9ca3af !important; }
     .user-wrap { display: flex; align-items: center; gap: 4px; }
     .user-select { width: 112px; padding: 5px 6px; font-size: 0.88rem; }
@@ -141,9 +138,9 @@
   <div class="status-bar">
     <span id="statusText"></span>
     <button class="btn-muted" style="padding:3px 9px;font-size:0.8rem" onclick="fetchItems(true)">立即同步</button>
+    <button class="btn-soft" id="retryBtn" style="padding:3px 9px;font-size:0.8rem;display:none" onclick="flushQueue()">重試未送出（0）</button>
   </div>
 
-  <!-- 日期（僅顯示所選日期）與手動新增母項 -->
   <div class="panel">
     <div class="row-flex">
       <label>日期：</label>
@@ -153,7 +150,6 @@
     </div>
   </div>
 
-  <!-- 預設範本區 -->
   <div class="panel">
     <div class="row-flex">
       <strong>預設範本：</strong>
@@ -177,7 +173,6 @@
     </div>
   </div>
 
-  <!-- 完成者名單管理 -->
   <div class="panel">
     <div class="row-flex">
       <strong>完成者名單：</strong>
@@ -220,124 +215,40 @@
     const inspectModeEl = document.getElementById('inspectMode');
     const listBody = document.getElementById('listBody');
     const statusText = document.getElementById('statusText');
+    const retryBtn = document.getElementById('retryBtn');
     const templateSummary = document.getElementById('templateSummary');
     const rosterChips = document.getElementById('rosterChips');
 
     let items = [];
-    let workTypes = loadLocalWorkTypes();
-    let templates = loadLocalTemplates();
-    let roster = loadLocalRoster();
-    let collapsedIds = loadLocalCollapsed();
+    let workTypes = loadLocalJson('customWorkTypes', DEFAULT_WORK_TYPES);
+    let templates = { ...DEFAULT_TEMPLATES, ...loadLocalJson('customChecklistTemplatesV2', {}) };
+    let roster = loadLocalJson('checklistRoster', []);
+    let collapsedIds = loadLocalJson('checklistCollapsedIds', []);
+    let pendingQueue = loadLocalJson('checklistPendingQueue', []);
+    let pendingLocks = {}; // { [id]: timestamp }
     let draftChildren = [];
-    let isSyncing = false;
+    let isFlushing = false;
     let isDirtyTemplate = false;
+
+    function loadLocalJson(key, fallback) {
+      try {
+        const v = JSON.parse(localStorage.getItem(key));
+        return v ?? fallback;
+      } catch { return fallback; }
+    }
+    function saveLocalJson(key, val) {
+      localStorage.setItem(key, JSON.stringify(val));
+    }
+
+    function setStatus(msg, isError = false) {
+      statusText.textContent = msg;
+      statusText.className = isError ? 'status-err' : '';
+      retryBtn.style.display = pendingQueue.length > 0 ? 'inline-block' : 'none';
+      retryBtn.textContent = `重試未送出（${pendingQueue.length}）`;
+    }
 
     function getTemplateKey(workType = workTypeEl.value, mode = inspectModeEl.value) {
       return `${workType}__${mode}`;
-    }
-
-    function loadLocalWorkTypes() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('customWorkTypes'));
-        if (Array.isArray(saved) && saved.length > 0) return saved;
-      } catch {}
-      return [...DEFAULT_WORK_TYPES];
-    }
-    function saveLocalWorkTypes() { localStorage.setItem('customWorkTypes', JSON.stringify(workTypes)); }
-
-    function loadLocalTemplates() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('customChecklistTemplatesV2'));
-        return { ...DEFAULT_TEMPLATES, ...(saved || {}) };
-      } catch { return { ...DEFAULT_TEMPLATES }; }
-    }
-    function saveLocalTemplates() { localStorage.setItem('customChecklistTemplatesV2', JSON.stringify(templates)); }
-
-    function loadLocalRoster() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('checklistRoster'));
-        return Array.isArray(saved) ? saved : [];
-      } catch { return []; }
-    }
-    function saveLocalRoster() { localStorage.setItem('checklistRoster', JSON.stringify(roster)); }
-
-    function loadLocalCollapsed() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('checklistCollapsedIds'));
-        return Array.isArray(saved) ? saved : [];
-      } catch { return []; }
-    }
-    function saveLocalCollapsed() { localStorage.setItem('checklistCollapsedIds', JSON.stringify(collapsedIds)); }
-
-    function renderRosterChips() {
-      rosterChips.innerHTML = '';
-      if (roster.length === 0) {
-        rosterChips.innerHTML = '<span style="font-size:0.82rem;color:#94a3b8;">尚未新增人名，可在上方輸入或於表格列按 +</span>';
-        return;
-      }
-      roster.forEach(name => {
-        const chip = document.createElement('span');
-        chip.className = 'chip';
-        chip.innerHTML = `${escapeHtml(name)}<button title="移除人名" onclick="removeRosterName('${escapeAttr(name)}')">✕</button>`;
-        rosterChips.appendChild(chip);
-      });
-    }
-
-    async function addRosterName(rawName) {
-      const name = (rawName || '').trim();
-      if (!name) return;
-      if (!roster.includes(name)) {
-        roster.push(name);
-        saveLocalRoster();
-        renderRosterChips();
-        render();
-        await sendAction({ action: 'saveRoster', roster });
-      }
-    }
-
-    async function addRosterFromInput() {
-      const el = document.getElementById('newRosterName');
-      await addRosterName(el.value);
-      el.value = '';
-    }
-
-    async function removeRosterName(name) {
-      roster = roster.filter(n => n !== name);
-      saveLocalRoster();
-      renderRosterChips();
-      render();
-      await sendAction({ action: 'saveRoster', roster });
-    }
-
-    async function promptAddUserForRow(id) {
-      const name = prompt('新增完成者人名：');
-      if (!name || !name.trim()) return;
-      const clean = name.trim();
-      await addRosterName(clean);
-      await updateUser(id, clean);
-      render();
-    }
-
-    function toggleCollapse(parentId) {
-      if (collapsedIds.includes(parentId)) {
-        collapsedIds = collapsedIds.filter(x => x !== parentId);
-      } else {
-        collapsedIds.push(parentId);
-      }
-      saveLocalCollapsed();
-      render();
-    }
-
-    function toggleAllGroups(expand) {
-      const parents = items.filter(i => i.date === datePicker.value && !i.parentId);
-      if (expand) {
-        const ids = new Set(parents.map(p => p.id));
-        collapsedIds = collapsedIds.filter(id => !ids.has(id));
-      } else {
-        parents.forEach(p => { if (!collapsedIds.includes(p.id)) collapsedIds.push(p.id); });
-      }
-      saveLocalCollapsed();
-      render();
     }
 
     function renderWorkTypeOptions(selectedValue) {
@@ -352,93 +263,14 @@
       workTypeEl.value = workTypes.includes(current) ? current : (workTypes[0] || '');
     }
 
-    function getDefaultChildrenFor(workType, mode) {
-      const key = getTemplateKey(workType, mode);
-      if (templates[key]) return [...templates[key]];
-      return mode === 'check' ? ['施工查驗', '混凝土取樣'] : ['施工自檢'];
-    }
-
     function loadTemplateToDraft() {
       const wt = workTypeEl.value;
       const mode = inspectModeEl.value;
-      const modeText = mode === 'check' ? '查驗' : '自檢';
-      draftChildren = getDefaultChildrenFor(wt, mode);
+      const key = getTemplateKey(wt, mode);
+      draftChildren = [...(templates[key] || (mode === 'check' ? ['施工查驗', '混凝土取樣'] : ['施工自檢']))];
       isDirtyTemplate = false;
-      templateSummary.textContent = `「${wt}${modeText}」子項設定（可修改並同步至各裝置）：`;
+      templateSummary.textContent = `「${wt}${mode === 'check' ? '查驗' : '自檢'}」子項設定（可修改並同步至各裝置）：`;
       renderDraft();
-    }
-
-    async function addWorkType() {
-      const name = prompt('請輸入要新增的施工項目名稱（例如：扶壁、止水樁、地盤改良）：');
-      if (!name || !name.trim()) return;
-      const wt = name.trim();
-      if (!workTypes.includes(wt)) {
-        workTypes.push(wt);
-        saveLocalWorkTypes();
-      }
-      const checkKey = getTemplateKey(wt, 'check');
-      const selfKey = getTemplateKey(wt, 'self');
-      if (!templates[checkKey]) templates[checkKey] = ['施工查驗', '混凝土取樣'];
-      if (!templates[selfKey]) templates[selfKey] = ['施工自檢'];
-      saveLocalTemplates();
-      renderWorkTypeOptions(wt);
-      loadTemplateToDraft();
-      await sendAction({ action: 'saveTemplate', key: checkKey, label: `${wt}查驗`, children: templates[checkKey] });
-      await sendAction({ action: 'saveTemplate', key: selfKey, label: `${wt}自檢`, children: templates[selfKey] });
-      statusText.textContent = `已新增工項「${wt}」`;
-    }
-
-    function removeWorkType() {
-      if (workTypes.length <= 1) { alert('至少需要保留一個施工項目。'); return; }
-      const wt = workTypeEl.value;
-      if (!confirm(`要從選單移除工項「${wt}」嗎？（已建立的查驗清單不會被刪除）`)) return;
-      workTypes = workTypes.filter(x => x !== wt);
-      saveLocalWorkTypes();
-      renderWorkTypeOptions();
-      loadTemplateToDraft();
-      statusText.textContent = `已移除工項「${wt}」`;
-    }
-
-    async function saveCurrentAsTemplateDefault() {
-      const wt = workTypeEl.value;
-      const mode = inspectModeEl.value;
-      const modeText = mode === 'check' ? '查驗' : '自檢';
-      const key = getTemplateKey(wt, mode);
-      const children = draftChildren.map(s => s.trim()).filter(Boolean);
-      templates[key] = children;
-      saveLocalTemplates();
-      isDirtyTemplate = false;
-      await sendAction({ action: 'saveTemplate', key, label: `${wt}${modeText}`, children });
-      statusText.textContent = `已儲存並同步「${wt}${modeText}」範本`;
-    }
-
-    async function resetTemplateDefault() {
-      const wt = workTypeEl.value;
-      const mode = inspectModeEl.value;
-      const modeText = mode === 'check' ? '查驗' : '自檢';
-      const key = getTemplateKey(wt, mode);
-      const fallback = DEFAULT_TEMPLATES[key]
-        ? [...DEFAULT_TEMPLATES[key]]
-        : (mode === 'check' ? ['施工查驗', '混凝土取樣'] : ['施工自檢']);
-      templates[key] = fallback;
-      saveLocalTemplates();
-      loadTemplateToDraft();
-      await sendAction({ action: 'saveTemplate', key, label: `${wt}${modeText}`, children: fallback });
-      statusText.textContent = `已還原「${wt}${modeText}」為出廠預設`;
-    }
-
-    function todayStr() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    }
-
-    function normalizeDate(val) {
-      if (!val) return '';
-      const s = String(val).trim();
-      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-      const d = new Date(s);
-      if (isNaN(d.getTime())) return s;
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     }
 
     function renderDraft() {
@@ -460,30 +292,125 @@
       box.appendChild(addBtn);
     }
 
-    async function applyTemplateToDate() {
-      const date = datePicker.value;
-      const unit = document.getElementById('unitCode').value.trim();
-      const wt = workTypeEl.value;
-      const modeText = inspectModeEl.value === 'check' ? '查驗' : '自檢';
-      const parentName = `${unit}${wt}${modeText}`;
-      const parentId = `${Date.now()}_p`;
-      const rows = [{ id: parentId, date, parentId: '', name: parentName, checked: false, photoUploaded: false, completedBy: '' }];
-
-      draftChildren.map(s => s.trim()).filter(Boolean).forEach((name, i) => {
-        rows.push({ id: `${Date.now()}_c_${i}`, date, parentId, name, checked: false, photoUploaded: false, completedBy: '' });
+    function renderRosterChips() {
+      rosterChips.innerHTML = '';
+      if (!roster.length) {
+        rosterChips.innerHTML = '<span style="font-size:0.82rem;color:#94a3b8;">尚未新增人名，可在上方輸入或於表格列按 +</span>';
+        return;
+      }
+      roster.forEach(name => {
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.innerHTML = `${escapeHtml(name)}<button title="移除人名" onclick="removeRosterName('${escapeAttr(name)}')">✕</button>`;
+        rosterChips.appendChild(chip);
       });
-
-      items.push(...rows);
-      render();
-      await sendAction({ action: 'addBatch', rows });
     }
 
-    function loadLocal() {
-      items = JSON.parse(localStorage.getItem('datedChecklist')) || [];
-      statusText.textContent = '本機模式（資料自動保存在此瀏覽器）';
+    async function addRosterName(rawName) {
+      const name = (rawName || '').trim();
+      if (!name || roster.includes(name)) return;
+      roster.push(name);
+      saveLocalJson('checklistRoster', roster);
+      renderRosterChips();
+      render();
+      enqueueAction({ action: 'saveRoster', roster });
+    }
+
+    async function addRosterFromInput() {
+      const el = document.getElementById('newRosterName');
+      await addRosterName(el.value);
+      el.value = '';
+    }
+
+    async function removeRosterName(name) {
+      roster = roster.filter(n => n !== name);
+      saveLocalJson('checklistRoster', roster);
+      renderRosterChips();
+      render();
+      enqueueAction({ action: 'saveRoster', roster });
+    }
+
+    async function promptAddUserForRow(id) {
+      const name = prompt('新增完成者人名：');
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      await addRosterName(clean);
+      updateUser(id, clean);
       render();
     }
-    function saveLocal() { localStorage.setItem('datedChecklist', JSON.stringify(items)); }
+
+    function toggleCollapse(parentId) {
+      collapsedIds = collapsedIds.includes(parentId)
+        ? collapsedIds.filter(x => x !== parentId)
+        : [...collapsedIds, parentId];
+      saveLocalJson('checklistCollapsedIds', collapsedIds);
+      render();
+    }
+
+    function toggleAllGroups(expand) {
+      const parents = items.filter(i => i.date === datePicker.value && !i.parentId);
+      if (expand) {
+        const ids = new Set(parents.map(p => p.id));
+        collapsedIds = collapsedIds.filter(id => !ids.has(id));
+      } else {
+        parents.forEach(p => { if (!collapsedIds.includes(p.id)) collapsedIds.push(p.id); });
+      }
+      saveLocalJson('checklistCollapsedIds', collapsedIds);
+      render();
+    }
+
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function normalizeDate(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const d = new Date(s);
+      if (isNaN(d.getTime())) return s;
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function enqueueAction(payload) {
+      if (payload.id) pendingLocks[payload.id] = Date.now() + 8000;
+      pendingQueue.push(payload);
+      saveLocalJson('checklistPendingQueue', pendingQueue);
+      saveLocalJson('datedChecklist', items);
+      flushQueue();
+    }
+
+    async function flushQueue() {
+      if (!USE_CLOUD) { setStatus('本機模式'); return; }
+      if (isFlushing || pendingQueue.length === 0) return;
+      isFlushing = true;
+      setStatus(`儲存中（剩 ${pendingQueue.length} 筆）...`);
+
+      while (pendingQueue.length > 0) {
+        const payload = pendingQueue[0];
+        try {
+          const res = await fetch(API_URL.trim(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+            cache: 'no-store'
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data && data.ok === false) throw new Error(data.error || 'GAS 寫入失敗');
+
+          pendingQueue.shift();
+          saveLocalJson('checklistPendingQueue', pendingQueue);
+          if (payload.id) delete pendingLocks[payload.id];
+          setStatus(`雲端已同步（${new Date().toLocaleTimeString('zh-TW', { hour12: false })}）`);
+        } catch (err) {
+          setStatus(`儲存失敗：${err.message || '網路異常'}（已保留在待重試）`, true);
+          break;
+        }
+      }
+      isFlushing = false;
+    }
 
     function mergeCloudTemplates(cloudTemplates) {
       if (!cloudTemplates || typeof cloudTemplates !== 'object') return;
@@ -506,26 +433,44 @@
         }
       });
       workTypes = Array.from(discoveredTypes);
-      saveLocalWorkTypes();
-      saveLocalTemplates();
+      saveLocalJson('customWorkTypes', workTypes);
+      saveLocalJson('customChecklistTemplatesV2', templates);
     }
 
     async function fetchItems(force = false) {
-      if (!USE_CLOUD) { loadLocal(); return; }
-      if (isSyncing && !force) return;
+      if (!USE_CLOUD) {
+        items = loadLocalJson('datedChecklist', []);
+        setStatus('本機模式');
+        render();
+        return;
+      }
+      if (isFlushing && !force) return;
       const active = document.activeElement;
-      const typingInPanel = active && (active.tagName === 'SELECT' || active.closest('.panel'));
-      if (typingInPanel && !force) return;
+      const editingSelectOrPanel = active && (active.classList.contains('user-select') || active.closest('.panel'));
+      if (editingSelectOrPanel && !force) return;
 
       try {
-        const url = `${API_URL.trim()}?_t=${Date.now()}`;
-        const res = await fetch(url, { cache: 'no-store' });
+        const res = await fetch(`${API_URL.trim()}?_t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        items = (data.items || []).map(r => ({ ...r, date: normalizeDate(r.date) }));
+        const now = Date.now();
+        const localMap = new Map(items.map(i => [String(i.id), i]));
+
+        items = (data.items || []).map(r => {
+          const id = String(r.id);
+          const norm = { ...r, id, date: normalizeDate(r.date) };
+          if (pendingLocks[id] && pendingLocks[id] > now && localMap.has(id)) {
+            const loc = localMap.get(id);
+            return { ...norm, checked: loc.checked, photoUploaded: loc.photoUploaded, completedBy: loc.completedBy, name: loc.name };
+          }
+          return norm;
+        });
+
+        saveLocalJson('datedChecklist', items);
 
         if (Array.isArray(data.roster)) {
           roster = Array.from(new Set([...roster, ...data.roster]));
-          saveLocalRoster();
+          saveLocalJson('checklistRoster', roster);
           renderRosterChips();
         }
         if (data.templates) {
@@ -537,27 +482,11 @@
           }
         }
         render();
-        statusText.textContent = `雲端已同步（${new Date().toLocaleTimeString('zh-TW', { hour12: false })}）`;
-      } catch (e) {
-        statusText.textContent = '同步失敗，請檢查網路或網址';
-      }
-    }
-
-    async function sendAction(payload) {
-      if (!USE_CLOUD) { saveLocal(); return; }
-      isSyncing = true;
-      statusText.textContent = '儲存中...';
-      try {
-        await fetch(API_URL.trim(), {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        statusText.textContent = '雲端已同步';
-      } catch (e) {
-        statusText.textContent = '儲存失敗';
-      } finally {
-        isSyncing = false;
+        if (pendingQueue.length === 0) {
+          setStatus(`雲端已同步（${new Date().toLocaleTimeString('zh-TW', { hour12: false })}）`);
+        }
+      } catch (err) {
+        setStatus(`同步失敗：${err.message || '請檢查網路'}`, true);
       }
     }
 
@@ -567,7 +496,7 @@
       const parents = filtered.filter(i => !i.parentId);
       listBody.innerHTML = '';
 
-      if (parents.length === 0) {
+      if (!parents.length) {
         listBody.innerHTML = '<tr><td colspan="5" class="empty">所選日期尚無項目，可手動新增或套用上方預設範本</td></tr>';
         return;
       }
@@ -622,30 +551,7 @@
       return tr;
     }
 
-    async function addParentItem() {
-      const name = itemInput.value.trim();
-      if (!name) return;
-      const row = { id: String(Date.now()), date: datePicker.value, parentId: '', name, checked: false, photoUploaded: false, completedBy: '' };
-      items.push(row);
-      itemInput.value = '';
-      render();
-      await sendAction({ action: 'addBatch', rows: [row] });
-    }
-
-    async function addChildItem(parentId, parentName) {
-      const parent = items.find(i => i.id === parentId);
-      const name = prompt(`在「${parentName}」新增子項：`);
-      if (!name || !name.trim()) return;
-      const row = { id: String(Date.now()), date: parent ? parent.date : datePicker.value, parentId, name: name.trim(), checked: false, photoUploaded: false, completedBy: '' };
-      items.push(row);
-      collapsedIds = collapsedIds.filter(id => id !== parentId);
-      saveLocalCollapsed();
-      await syncParentCompletion(parentId);
-      render();
-      await sendAction({ action: 'addBatch', rows: [row] });
-    }
-
-    async function syncParentCompletion(parentId) {
+    function syncParentCompletionLocal(parentId) {
       if (!parentId) return;
       const parent = items.find(i => i.id === parentId);
       const children = items.filter(i => i.parentId === parentId);
@@ -653,51 +559,133 @@
       const allDone = children.every(c => c.checked);
       if (parent.checked !== allDone) {
         parent.checked = allDone;
-        await sendAction({ action: 'toggle', id: parent.id, checked: allDone });
+        enqueueAction({ action: 'toggle', id: parent.id, checked: allDone });
       }
     }
 
-    async function toggleField(id, field, value) {
+    function toggleField(id, field, value) {
       const target = items.find(i => i.id === id);
       if (!target) return;
       target[field] = value;
-
+      enqueueAction({ action: field === 'checked' ? 'toggle' : 'togglePhoto', id, [field]: value });
       if (field === 'checked' && target.parentId) {
-        await sendAction({ action: 'toggle', id, checked: value });
-        await syncParentCompletion(target.parentId);
-        render();
-        return;
+        syncParentCompletionLocal(target.parentId);
       }
-
       render();
-      await sendAction({ action: field === 'checked' ? 'toggle' : 'togglePhoto', id, [field]: value });
     }
 
-    async function updateUser(id, value) {
+    function updateUser(id, value) {
       const completedBy = (value || '').trim();
       const target = items.find(i => i.id === id);
-      if (target) target.completedBy = completedBy;
-      await sendAction({ action: 'updateUser', id, completedBy });
+      if (!target) return;
+      target.completedBy = completedBy;
+      enqueueAction({ action: 'updateUser', id, completedBy });
     }
 
-    async function renameItem(id, oldName) {
+    function addParentItem() {
+      const name = itemInput.value.trim();
+      if (!name) return;
+      const row = { id: String(Date.now()), date: datePicker.value, parentId: '', name, checked: false, photoUploaded: false, completedBy: '' };
+      items.push(row);
+      itemInput.value = '';
+      render();
+      enqueueAction({ action: 'addBatch', rows: [row] });
+    }
+
+    function addChildItem(parentId, parentName) {
+      const parent = items.find(i => i.id === parentId);
+      const name = prompt(`在「${parentName}」新增子項：`);
+      if (!name || !name.trim()) return;
+      const row = { id: String(Date.now()), date: parent ? parent.date : datePicker.value, parentId, name: name.trim(), checked: false, photoUploaded: false, completedBy: '' };
+      items.push(row);
+      collapsedIds = collapsedIds.filter(id => id !== parentId);
+      saveLocalJson('checklistCollapsedIds', collapsedIds);
+      syncParentCompletionLocal(parentId);
+      render();
+      enqueueAction({ action: 'addBatch', rows: [row] });
+    }
+
+    function applyTemplateToDate() {
+      const date = datePicker.value;
+      const unit = document.getElementById('unitCode').value.trim();
+      const wt = workTypeEl.value;
+      const modeText = inspectModeEl.value === 'check' ? '查驗' : '自檢';
+      const parentId = `${Date.now()}_p`;
+      const rows = [{ id: parentId, date, parentId: '', name: `${unit}${wt}${modeText}`, checked: false, photoUploaded: false, completedBy: '' }];
+      draftChildren.map(s => s.trim()).filter(Boolean).forEach((name, i) => {
+        rows.push({ id: `${Date.now()}_c_${i}`, date, parentId, name, checked: false, photoUploaded: false, completedBy: '' });
+      });
+      items.push(...rows);
+      render();
+      enqueueAction({ action: 'addBatch', rows });
+    }
+
+    function addWorkType() {
+      const name = prompt('請輸入要新增的施工項目名稱：');
+      if (!name || !name.trim()) return;
+      const wt = name.trim();
+      if (!workTypes.includes(wt)) { workTypes.push(wt); saveLocalJson('customWorkTypes', workTypes); }
+      const checkKey = getTemplateKey(wt, 'check');
+      const selfKey = getTemplateKey(wt, 'self');
+      if (!templates[checkKey]) templates[checkKey] = ['施工查驗', '混凝土取樣'];
+      if (!templates[selfKey]) templates[selfKey] = ['施工自檢'];
+      saveLocalJson('customChecklistTemplatesV2', templates);
+      renderWorkTypeOptions(wt);
+      loadTemplateToDraft();
+      enqueueAction({ action: 'saveTemplate', key: checkKey, label: `${wt}查驗`, children: templates[checkKey] });
+      enqueueAction({ action: 'saveTemplate', key: selfKey, label: `${wt}自檢`, children: templates[selfKey] });
+    }
+
+    function removeWorkType() {
+      if (workTypes.length <= 1) { alert('至少需要保留一個施工項目。'); return; }
+      const wt = workTypeEl.value;
+      if (!confirm(`要從選單移除工項「${wt}」嗎？`)) return;
+      workTypes = workTypes.filter(x => x !== wt);
+      saveLocalJson('customWorkTypes', workTypes);
+      renderWorkTypeOptions();
+      loadTemplateToDraft();
+    }
+
+    function saveCurrentAsTemplateDefault() {
+      const wt = workTypeEl.value;
+      const mode = inspectModeEl.value;
+      const key = getTemplateKey(wt, mode);
+      const children = draftChildren.map(s => s.trim()).filter(Boolean);
+      templates[key] = children;
+      saveLocalJson('customChecklistTemplatesV2', templates);
+      isDirtyTemplate = false;
+      enqueueAction({ action: 'saveTemplate', key, label: `${wt}${mode === 'check' ? '查驗' : '自檢'}`, children });
+    }
+
+    function resetTemplateDefault() {
+      const wt = workTypeEl.value;
+      const mode = inspectModeEl.value;
+      const key = getTemplateKey(wt, mode);
+      const fallback = DEFAULT_TEMPLATES[key] ? [...DEFAULT_TEMPLATES[key]] : (mode === 'check' ? ['施工查驗', '混凝土取樣'] : ['施工自檢']);
+      templates[key] = fallback;
+      saveLocalJson('customChecklistTemplatesV2', templates);
+      loadTemplateToDraft();
+      enqueueAction({ action: 'saveTemplate', key, label: `${wt}${mode === 'check' ? '查驗' : '自檢'}`, children: fallback });
+    }
+
+    function renameItem(id, oldName) {
       const next = prompt('修改項目名稱：', oldName);
       if (!next || !next.trim()) return;
       const name = next.trim();
       const target = items.find(i => i.id === id);
       if (target) target.name = name;
       render();
-      await sendAction({ action: 'rename', id, name });
+      enqueueAction({ action: 'rename', id, name });
     }
 
-    async function deleteItem(id, isChild) {
+    function deleteItem(id, isChild) {
       const target = items.find(i => i.id === id);
       const parentId = target ? target.parentId : '';
       if (!isChild && items.some(i => i.parentId === id) && !confirm('刪除此母項會一併刪除子項，確定嗎？')) return;
       items = items.filter(i => i.id !== id && i.parentId !== id);
-      if (isChild && parentId) await syncParentCompletion(parentId);
+      if (isChild && parentId) syncParentCompletionLocal(parentId);
       render();
-      await sendAction({ action: 'delete', id });
+      enqueueAction({ action: 'delete', id });
     }
 
     function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
@@ -708,14 +696,15 @@
     itemInput.addEventListener('keydown', e => { if (e.key === 'Enter') addParentItem(); });
     document.getElementById('newRosterName').addEventListener('keydown', e => { if (e.key === 'Enter') addRosterFromInput(); });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && USE_CLOUD) fetchItems(true);
+      if (!document.hidden && USE_CLOUD) { flushQueue(); fetchItems(true); }
     });
 
     renderWorkTypeOptions();
     renderRosterChips();
     loadTemplateToDraft();
+    flushQueue();
     fetchItems(true);
-    if (USE_CLOUD) setInterval(() => fetchItems(false), 4000);
+    if (USE_CLOUD) setInterval(() => fetchItems(false), 5000);
   </script>
 </body>
 </html>
